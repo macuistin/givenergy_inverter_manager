@@ -4,6 +4,10 @@ What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP
 
 ## Unreleased
 
+## v0.26.0b1
+
+This is a beta. It takes up a correction the store makes to the tariff you follow. Costs already counted are not repriced yet: the repricing of the bill-period totals follows in a later beta.
+
 **Changed**
 - The tariff library `utility-tariffs-lib` is updated from 0.4.0 to 0.7.0. Home Assistant has one copy of each Python package, and the Utility Tariffs integration needs 0.7.0 to read gas tariffs and corrected revisions. With both integrations installed, the older pin could leave Utility Tariffs on 0.4.0, so adding a gas tariff failed with "The tariff store could not be read". Restart Home Assistant after the upgrade so it installs 0.7.0. It needs internet access once.
 - A tariff followed from the store now takes up a correction. When the store replaces a revision it published wrongly, with one that starts on the same day, your saved rates are updated to the corrected prices as for any new revision (or a repair offers them, if you turned updates off). Costs already counted keep the prices they were counted with. A tariff saved before this release is recognised from its next price change.
