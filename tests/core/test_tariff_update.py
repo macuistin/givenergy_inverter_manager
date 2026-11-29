@@ -125,3 +125,47 @@ def test_a_typed_export_rate_gives_way_to_a_price_the_store_now_holds() -> None:
     decision = decide(record, newer, options, 1)
     assert decision.options["export_rate"] == 0.21
     assert "export_rate" not in decision.record
+
+
+def _revised(definition, number: int):  # noqa: ANN001, ANN202
+    from dataclasses import replace
+
+    return replace(definition, revision=number)
+
+
+def test_a_correction_with_the_same_start_day_is_applied() -> None:
+    record, options = _saved()
+    corrected = _revised(_definition(date(2026, 1, 1), base_rate=0.30), 2)
+
+    decision = decide(record, corrected, options, 1)
+
+    assert decision.outcome is Outcome.APPLY
+    assert decision.corrected
+    assert decision.options["base_rate"] == 0.30
+    assert decision.record["revision"] == 2
+
+
+def test_a_correction_is_only_offered_when_updates_are_off() -> None:
+    record, options = _saved(auto_update=False)
+    corrected = _revised(_definition(date(2026, 1, 1), base_rate=0.30), 2)
+
+    decision = decide(record, corrected, options, 1)
+
+    assert decision.outcome is Outcome.OFFER
+    assert decision.corrected
+
+
+def test_a_record_without_a_revision_number_is_never_a_correction() -> None:
+    record, options = _saved()
+    del record["revision"]
+    corrected = _revised(_definition(date(2026, 1, 1), base_rate=0.30), 2)
+
+    assert decide(record, corrected, options, 1).outcome is Outcome.CURRENT
+
+
+def test_the_same_revision_is_not_a_correction() -> None:
+    record, options = _saved()
+
+    assert decide(record, _revised(_definition(date(2026, 1, 1)), 1), options, 1).outcome is (
+        Outcome.CURRENT
+    )

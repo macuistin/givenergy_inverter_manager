@@ -40,6 +40,7 @@ class UpdateDecision:
     options: dict[str, Any] = field(default_factory=dict)
     record: dict[str, Any] = field(default_factory=dict)
     reasons: list[str] = field(default_factory=list)
+    corrected: bool = False  # the store replaced the revision the options were copied from
 
 
 CURRENT = UpdateDecision(Outcome.CURRENT)
@@ -66,15 +67,34 @@ def decide(
     """Compare the revision now in force with the one copied into *options*."""
     if record is None or not follows_store(record):
         return CURRENT
-    if definition.effective_from.isoformat() <= str(record.get("effective_from", "")):
+    corrected = _is_correction(record, definition)
+    if not corrected and definition.effective_from.isoformat() <= str(
+        record.get("effective_from", "")
+    ):
         return CURRENT
     choice = choose_tariff(definition, bill_start_day, record.get("export_rate"))
     if not choice.usable:
         return UpdateDecision(Outcome.ATTENTION, reasons=choice.reasons)
     new_record = _next_record(record, definition, options, choice.options)
     if not record.get("auto_update", True):
-        return UpdateDecision(Outcome.OFFER, record=new_record)
-    return UpdateDecision(Outcome.APPLY, options=choice.options, record=new_record)
+        return UpdateDecision(Outcome.OFFER, record=new_record, corrected=corrected)
+    return UpdateDecision(
+        Outcome.APPLY, options=choice.options, record=new_record, corrected=corrected
+    )
+
+
+def _is_correction(record: Mapping[str, Any], definition: TariffDefinition) -> bool:
+    """True when the store replaced the revision the options were copied from.
+
+    A correction starts on the same day as the revision it replaces and has a higher number. A
+    record saved before the number was kept cannot be told, so it is never a correction.
+    """
+    saved = record.get("revision")
+    return (
+        saved is not None
+        and definition.effective_from.isoformat() == str(record.get("effective_from", ""))
+        and definition.revision > int(saved)
+    )
 
 
 def _next_record(
@@ -92,6 +112,7 @@ def _next_record(
         "name": definition.name,
         "provider_name": definition.provider.name,
         "effective_from": definition.effective_from.isoformat(),
+        "revision": definition.revision,
         PREVIOUS_KEY: {"options": previous, "record": old},
     }
 

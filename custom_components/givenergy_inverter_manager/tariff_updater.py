@@ -58,13 +58,26 @@ async def _read_decision(
     return decide(record, definition, cfg, int(cfg.get(CONF_BILL_START_DAY, 1)))
 
 
-def _announce_update(hass: HomeAssistant, entry: ConfigEntry, record: dict[str, Any]) -> None:
+def _announce_update(
+    hass: HomeAssistant, entry: ConfigEntry, record: dict[str, Any], *, corrected: bool = False
+) -> None:
     from homeassistant.components import persistent_notification  # noqa: PLC0415
 
+    label = f"{record['provider_name']} {record['name']}"
+    if corrected:
+        text = (
+            f"The tariff store corrected the prices of {label} from {record['effective_from']}. "
+            "Your saved rates now use the corrected prices. Costs already counted keep the "
+            "prices they were counted with."
+        )
+    else:
+        text = (
+            f"{label} has new prices from {record['effective_from']}. "
+            "Your saved rates now use them."
+        )
     persistent_notification.async_create(
         hass,
-        f"{record['provider_name']} {record['name']} has new prices from "
-        f"{record['effective_from']}. Your saved rates now use them.",
+        text,
         title="Tariff prices updated",
         notification_id=f"{NOTIFICATION_PREFIX}_{entry.entry_id}",
     )
@@ -73,7 +86,7 @@ def _announce_update(hass: HomeAssistant, entry: ConfigEntry, record: dict[str, 
 def _apply(hass: HomeAssistant, entry: ConfigEntry, decision: UpdateDecision) -> None:
     options = {**entry.options, **decision.options, CONF_TARIFF_SOURCE: decision.record}
     hass.config_entries.async_update_entry(entry, options=options)
-    _announce_update(hass, entry, decision.record)
+    _announce_update(hass, entry, decision.record, corrected=decision.corrected)
     _LOG.info("Applied the new tariff prices from %s", decision.record["effective_from"])
 
 
