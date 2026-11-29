@@ -121,6 +121,7 @@ def source_record(
         "name": definition.name,
         "provider_name": definition.provider.name,
         "effective_from": definition.effective_from.isoformat(),
+        "revision": definition.revision,
         "auto_update": True,
     }
 

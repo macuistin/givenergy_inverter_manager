@@ -92,6 +92,7 @@ def test_the_source_record_and_options_carry_where_the_tariff_came_from() -> Non
         "name": definition.name,
         "provider_name": definition.provider.name,
         "effective_from": "2026-01-01",
+        "revision": definition.revision,
         "auto_update": True,
     }
     options = source_options(record, choose_tariff(definition, 1))
