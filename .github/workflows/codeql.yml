@@ -1,6 +1,8 @@
 name: "CodeQL Advanced"
 
 on:
+  # Stays on pull requests to keep up the Platinum quality standard, even though the other pull request
+  # checks were trimmed to save Actions budget (the minimum Home Assistant runs on main only).
   push:
     branches: [ "main" ]
   pull_request:

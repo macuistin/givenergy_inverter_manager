@@ -46,7 +46,7 @@ number example. Keep install-specific analysis in the PR discussion.
   commits on top, so reviewers see only what changed.
 - When a lower PR merges, retarget the next one to `main` and merge `main` into it.
 - CI runs on every PR whatever its base: lint, the unit and real Home Assistant suites on the
-  2026.5.0 floor and on the latest release, Hassfest, HACS and CodeQL (`docs/testing.md`).
+  latest release (the 2026.5.0 floor runs on `main`), Hassfest, HACS and CodeQL (`docs/testing.md`).
 
 ## Changelog and version
 
