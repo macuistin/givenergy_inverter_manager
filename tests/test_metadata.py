@@ -187,18 +187,31 @@ def _hacs_minimum() -> str:
     return json.loads((ROOT / "hacs.json").read_text())["homeassistant"]
 
 
+def _matrix_rows(job: dict) -> tuple[list[dict], list[dict]]:
+    """The rows a job runs on a pull request and on every other event, read from its matrix expression.
+
+    A pull request runs the latest release only, to save Actions budget. A push to main and a manual run
+    run the minimum as well.
+    """
+    expression = job["strategy"]["matrix"]
+    pull_request, other = (json.loads(text)["include"] for text in re.findall(r"'(\{.*?\})'", expression))
+    return pull_request, other
+
+
 def test_the_unit_and_e2e_jobs_run_on_the_hacs_minimum_and_the_latest_release():
     jobs = _workflow()["jobs"]
 
     for name in ("tests-python", "e2e"):
-        versions = [row["home-assistant"] for row in jobs[name]["strategy"]["matrix"]["include"]]
-        assert versions == [_hacs_minimum(), "latest"], name
+        pull_request, other = _matrix_rows(jobs[name])
+        assert [row["home-assistant"] for row in other] == [_hacs_minimum(), "latest"], name
+        assert [row["home-assistant"] for row in pull_request] == ["latest"], name
+        assert pull_request == other[1:], name
 
 
 def test_the_floor_jobs_install_the_hacs_minimum():
     jobs = _workflow()["jobs"]
-    unit_floor = jobs["tests-python"]["strategy"]["matrix"]["include"][0]
-    e2e_floor = jobs["e2e"]["strategy"]["matrix"]["include"][0]
+    unit_floor = _matrix_rows(jobs["tests-python"])[1][0]
+    e2e_floor = _matrix_rows(jobs["e2e"])[1][0]
     floor_file = (ROOT / e2e_floor["requirements"]).read_text().splitlines()
 
     assert unit_floor["pin"] == f"homeassistant=={_hacs_minimum()}"

@@ -1,9 +1,10 @@
 name: "CodeQL Advanced"
 
 on:
+  # Not on pull requests, to save Actions budget: it takes about two minutes a push. Ideally it would
+  # run on every pull request, so add `pull_request:` back here if the budget allows.
   push:
     branches: [ "main" ]
-  pull_request:
   schedule:
     - cron: '33 12 * * 2'
 
