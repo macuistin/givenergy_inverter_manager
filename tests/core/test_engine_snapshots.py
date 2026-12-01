@@ -252,6 +252,13 @@ ev_mode_change_requested (7) and the requested mode (7) moved. A plugged-in car 
 now asks for Fast and a charger that was told to stop outside the window is left alone. The rules
 are pinned in tests/lib/ev/test_cheap_rate_charging.py and the plan text in
 tests/core/test_ev_plan.py.
+
+7 of the 255 cases were regenerated when the day-after reduction was limited to the charge the
+simulated day carries over and its forecast was scaled by the accuracy factor (cases 137, 177,
+200, 225, 243, 246 and 253, the ones with a day-after forecast above the battery's capacity).
+charge_decision and published_charge_decision moved in all seven, tomorrow_outlook in 177, 200
+and 243, and sunrise_with_charge in 243. The target is the same or higher and the reason's
+Overmorrow note is smaller or gone. The new behaviour is pinned in tests/core/test_day_after.py.
 """
 
 from __future__ import annotations

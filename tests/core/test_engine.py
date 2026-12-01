@@ -2059,10 +2059,11 @@ class TestEVSurplusThreshold:
 class TestOvermorrowReachesEngine:
     """forecast_kwh_d2 on RawSensorValues feeds the overmorrow correction."""
 
-    _NOW = datetime(2026, 6, 15, 22, 0)
+    # A shoulder month: the target sits above its floor and the simulated day carries charge
+    # over, so the reduction shows.
+    _NOW = datetime(2026, 10, 15, 22, 0)
 
     def _decision(self, d2):
-        # A small forecast keeps the target above the 25% floor, so the reduction shows.
         raw = _raw(battery_soc=40.0, battery_capacity_kwh=19.0, forecast_kwh_tomorrow=2.0)
         raw.forecast_kwh_d2 = d2
         data, _ = _run(raw=raw, now=self._NOW)

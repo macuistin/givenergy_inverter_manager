@@ -8,7 +8,7 @@ The night is 02:15 inside the 02:00 to 04:00 window, with the first write alread
 from __future__ import annotations
 
 import pytest
-from conftest import FORECAST, FORECAST_P10, SERIAL, Scenario
+from conftest import CAPACITY, FORECAST, FORECAST_P10, PREFIX, SERIAL, Scenario
 from givtcp_mock import MockGivTCP
 from test_write_sequence_e2e import (
     ENABLE_TARGET,
@@ -48,12 +48,19 @@ def mock(hass_in_scenario, scenario) -> MockGivTCP:
     device.install()
     return device
 
+
 _ENERGY = {"unit_of_measurement": "kWh", "device_class": "energy"}
+LOAD_TODAY = f"sensor.{PREFIX}_load_energy_today_kwh"
+# The house's energy since midnight at 02:15: a house that uses about 20 kWh a day,
+# which tomorrow's solar refills the battery over, so it carries charge into the day after and
+# that day's forecast moves the target.
+MODEST_LOAD_KWH = 1.9
 
 
 @pytest.fixture
-def night(mock: MockGivTCP):
+def night(hass_in_scenario, mock: MockGivTCP):
     mock.publish(NIGHT)
+    hass_in_scenario.states.async_set(LOAD_TODAY, MODEST_LOAD_KWH, _ENERGY)
     return NIGHT
 
 
@@ -113,7 +120,10 @@ async def test_a_target_of_a_hundred_turns_the_enable_switch_off(hass_in_scenari
     mock.clear()
     coordinator._backend.writer.last_write_time.clear()
 
+    # The day after's forecast falls, which starts a re-plan, and a battery module has dropped
+    # out: what is left cannot carry the house to the morning, so the plan asks for all of it.
     _forecast(hass, 0.0)
+    hass.states.async_set(CAPACITY, 3.0, {"unit_of_measurement": "kWh"})
     await cycle(hass, entry)
 
     assert coordinator.data.charge_decision.target_soc == 100

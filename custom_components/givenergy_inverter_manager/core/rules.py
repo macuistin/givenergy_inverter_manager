@@ -60,6 +60,7 @@ from .battery import (
     paused_night,
 )
 from .battery_pause import PauseWindow, with_note
+from .day_after import CarryOver, corrected_day_after_kwh, day_after_reduction_pct
 from .immersion_ready import ReadyPlan
 from .seasons import NORTHERN_SEASONS, SeasonRules
 
@@ -677,17 +678,15 @@ def _skip_plan(tonight: _Tonight, pause: PauseWindow | None = None) -> _ChargePl
     )
 
 
-def _overmorrow_reduction(tonight: _Tonight) -> int:
-    """
-    PALM overmorrow correction: if d+2 solar would overflow the battery, reduce
-    tonight's target proportionally (percentage points). Zero when EV is connected.
-    """
-    if tonight.forecast_kwh_d2 is None or tonight.inputs.car_plugged_in:
+def _overmorrow_reduction(tonight: _Tonight, day: _SimulatedDay, target_soc: int) -> int:
+    """Points off tonight's target for d+2 solar that would overflow (core/day_after.py)."""
+    inputs = tonight.inputs
+    if tonight.forecast_kwh_d2 is None or inputs.car_plugged_in:
         return 0
-    d2_fill_pct = (tonight.forecast_kwh_d2 / tonight.inputs.battery_capacity_kwh) * 100
-    if d2_fill_pct <= 100:
-        return 0
-    return max(0, int((d2_fill_pct - 100) / 2))
+    floor_pct = float(inputs.min_soc)
+    end_soc_pct = _simulate_flows(day, float(target_soc), floor_pct).end_soc_pct
+    carry_over = CarryOver(end_soc_pct, floor_pct)
+    return day_after_reduction_pct(tonight.forecast_kwh_d2, inputs.battery_capacity_kwh, carry_over)
 
 
 def _day_to_simulate(
@@ -722,7 +721,7 @@ def _simulated_plan(tonight: _Tonight, skip_blocked_note: str) -> _ChargePlan:
         reason += f" {SHAPE_REASON}"
     reason = with_note(reason, inputs.battery_pause)
 
-    reduction = _overmorrow_reduction(tonight)
+    reduction = _overmorrow_reduction(tonight, day, target_soc)
     if reduction > 0:
         target_soc = max(tonight.min_soc, target_soc - reduction)
         reason += f" Overmorrow {tonight.forecast_kwh_d2:.1f}kWh → reduced target by {reduction}%."
@@ -790,12 +789,13 @@ def calculate_overnight_charge_target(
         return _build_decision(inputs, _winter_plan(inputs, dt.month))
 
     resolved = _resolve_forecast(inputs, forecast, dt.month)
+    day_after_kwh = corrected_day_after_kwh(forecast.forecast_kwh_d2, forecast.forecast_correction)
     tonight = _Tonight(
         inputs=inputs,
         min_soc=_seasonal_min_soc(inputs.min_soc, dt.month, seasons),
         forecast_kwh=resolved.kwh,
         forecast_source=resolved.source,
-        forecast_kwh_d2=forecast.forecast_kwh_d2,
+        forecast_kwh_d2=day_after_kwh,
         solar_shape=usable_solar_shape(forecast),
     )
     skip = _try_skip(tonight, dt)
