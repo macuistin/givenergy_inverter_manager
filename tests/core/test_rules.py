@@ -963,11 +963,11 @@ class TestOvermorrowCorrection:
         assert decision_no_d2.target_soc == decision_with_none.target_soc
 
     def test_correction_lowers_target_when_d2_overflows(self):
-        # Arrange — day 2 has 20 kWh solar on a 10 kWh battery → 200% overflow
-        decision_no_d2 = calculate_overnight_charge_target(**self._base())
-        decision_with_d2 = calculate_overnight_charge_target(
-            **self._base(), forecast_kwh_d2=20.0
-        )
+        # Arrange — day 2 has 20 kWh solar on a 10 kWh battery → 200% overflow. Tomorrow's
+        # 12 kWh refills the battery, so it carries charge into day 2 that can be given up.
+        sunny = self._base(forecast_kwh=12.0)
+        decision_no_d2 = calculate_overnight_charge_target(**sunny)
+        decision_with_d2 = calculate_overnight_charge_target(**sunny, forecast_kwh_d2=20.0)
         # Assert — d+2 sunny → lower tonight's target
         assert decision_with_d2.target_soc < decision_no_d2.target_soc
         assert "Overmorrow" in decision_with_d2.reason

@@ -17,9 +17,13 @@ blended kWh.
 Targets, ours then the specification's published ones (scenario, weight 10, 35, 50, 70):
 
     A  normal           63 28 13  9   |  96 69 49 35
-    B  dull then sunny  80 24  9  9   | 100 89 79 39
+    B  dull then sunny  91 73 63 56   | 100 89 79 39
     C  very sunny       19  9  9  9   |  59 34 34 33
     D  no sun          100 100 100 100 | 100 100 100 100
+
+Row B is ours since the day-after reduction was limited to the charge the simulated day
+carries over (core/day_after.py). Before that it read 80 24 9 9, because the day after's
+forecast came off the target although the dull day had run the battery down.
 """
 
 from __future__ import annotations
@@ -33,6 +37,7 @@ from custom_components.givenergy_inverter_manager.const import (
     CHARGE_SUMMER_MIN_TARGET_SOC,
 )
 from custom_components.givenergy_inverter_manager.core.rules import (
+    ChargeDecision,
     ChargeInputs,
     SolarForecast,
     calculate_overnight_charge_target,
@@ -60,7 +65,7 @@ TOWARD_LOW = {10: 1.0, 35: 0.375}
 # (the specification's own floor) is raised to it.
 OURS = {
     ("A", 10): 63, ("A", 35): 28, ("A", 50): 25, ("A", 70): 25,
-    ("B", 10): 80, ("B", 35): 25, ("B", 50): 25, ("B", 70): 25,
+    ("B", 10): 91, ("B", 35): 73, ("B", 50): 63, ("B", 70): 56,
     ("C", 10): 25, ("C", 35): 25, ("C", 50): 25, ("C", 70): 25,
     ("D", 10): 100, ("D", 35): 100, ("D", 50): 100, ("D", 70): 100,
 }  # fmt: skip
@@ -138,11 +143,10 @@ class TestQuestionsInTheSpecification:
     def test_q3_the_day_after_correction_is_a_percentage_of_capacity_not_of_the_peak(self):
         """Ours takes half of the day-after forecast above 100% of capacity off the target.
 
-        It applies whenever that forecast alone exceeds the capacity, and does not look at
-        whether tomorrow's own peak is below 100%.
+        It applies when that forecast alone exceeds the capacity, and does not look at
+        tomorrow's own peak. It is limited to the charge the simulated day carries over, so a
+        dull tomorrow that runs the battery down gives nothing up (tests/core/test_day_after.py).
         """
-        base = SolarForecast(forecast_kwh=6.0, forecast_kwh_d2=8.0)
-        with_overmorrow = SolarForecast(forecast_kwh=6.0, forecast_kwh_d2=16.0)
         inputs = ChargeInputs(
             current_soc=10.0,
             battery_capacity_kwh=CAPACITY_KWH,
@@ -155,12 +159,18 @@ class TestQuestionsInTheSpecification:
             load_profile=PROFILE,
         )
 
-        plain = calculate_overnight_charge_target(inputs, base, JUNE)
-        reduced = calculate_overnight_charge_target(inputs, with_overmorrow, JUNE)
+        def target(tomorrow_kwh: float, day_after_kwh: float) -> ChargeDecision:
+            forecast = SolarForecast(forecast_kwh=tomorrow_kwh, forecast_kwh_d2=day_after_kwh)
+            return calculate_overnight_charge_target(inputs, forecast, JUNE)
 
-        assert "Overmorrow" in reduced.reason
-        assert "Overmorrow" not in plain.reason
-        assert reduced.target_soc == max(RESERVE_PCT + CHARGE_MIN_TARGET_HEADROOM_PCT, plain.target_soc - 30)
+        sunny_plain, sunny_reduced = target(14.0, 8.0), target(14.0, 16.0)
+        dull_plain, dull_strong_day_after = target(6.0, 8.0), target(6.0, 16.0)
+
+        assert "Overmorrow" not in sunny_plain.reason
+        # 16 kWh on a 10 kWh battery is 160%, and half of the 60 points over comes off.
+        assert "reduced target by 30%" in sunny_reduced.reason
+        assert "Overmorrow" not in dull_strong_day_after.reason
+        assert dull_strong_day_after.target_soc == dull_plain.target_soc
 
     def test_q5_the_simulation_has_no_charge_rate_limit(self):
         """The same plan comes out whatever the inverter's maximum output is."""

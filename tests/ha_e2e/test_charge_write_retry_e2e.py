@@ -70,8 +70,15 @@ def _expected_target(coordinator) -> int:
     return decision.target_soc
 
 
+@pytest.fixture
+def device_holds_another_target(hass_in_scenario) -> None:
+    """Before setup the device holds a target the plan will not ask for, so there is a write."""
+    held = hass_in_scenario.states.get(TARGET_SOC)
+    hass_in_scenario.states.async_set(TARGET_SOC, "60", held.attributes)
+
+
 async def test_a_refused_write_is_retried_two_minutes_later_and_both_show_in_the_log(
-    hass, loaded_entry, freezer
+    hass, device_holds_another_target, loaded_entry, freezer
 ):
     coordinator = loaded_entry.runtime_data
     coordinator._backend.writer.last_write_time.clear()

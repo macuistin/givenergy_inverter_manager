@@ -193,7 +193,7 @@ Dry run, verbose logging, the cheap rate floor, the skip-charge threshold, forec
 |---|---|---|
 | Solar forecast sensor | `forecast_entity` | A sensor giving tomorrow's expected energy in kWh or Wh |
 | Pessimistic (P10) forecast sensor | `forecast_entity_p10` | Optional. Leave empty with Solcast, which is read automatically. For another service, a sensor whose state is a pessimistic forecast for tomorrow in kWh, blended in when conservatism is above 0. [Where the P10 comes from](#where-the-p10-comes-from) |
-| Day after tomorrow forecast sensor | `forecast_entity_d2` | Optional. When it exceeds the battery capacity, tonight's target is lowered to leave room for that day's solar |
+| Day after tomorrow forecast sensor | `forecast_entity_d2` | Optional. When it exceeds the battery capacity, tonight's target is lowered to leave room for that day's solar, by no more than the charge tomorrow is expected to leave in the battery. See [Overnight charge target](concepts.md#overnight-charge-target) |
 | Carbon intensity sensor | `carbon_intensity_entity` | Optional. g CO2/kWh. Feeds the two carbon sensors |
 
 The page says which forecast integration was found and what each chosen sensor reads right now, as a read-only test. It warns when a forecast sensor does not read a number in kWh or Wh. Clear a field to remove the saved entity. Forecast conservatism is a [control](#controls). With no forecast sensor the charge calculation uses a seasonal estimate from your latitude.
