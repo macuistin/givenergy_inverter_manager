@@ -4,17 +4,17 @@ What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP
 
 ## Unreleased
 
+## v0.26.0
+
+This release takes up a correction the store makes to the tariff you follow, updates the tariff library and fixes tonight's charge target on a day that uses the charge up. Costs already counted are not repriced yet: the repricing of the bill-period totals follows in a later release. Restart Home Assistant after the upgrade so it installs the new library, which needs internet access once.
+
+**Changed**
+- The tariff library `utility-tariffs-lib` is updated from 0.4.0 to 0.8.0. Home Assistant has one copy of each Python package, and the Utility Tariffs integration needs 0.7.0 or later to read gas tariffs and corrected revisions. With both integrations installed, the older pin could leave Utility Tariffs on 0.4.0, so adding a gas tariff failed with "The tariff store could not be read".
+- A tariff followed from the store now takes up a correction. When the store replaces a revision it published wrongly, with one that starts on the same day, your saved rates are updated to the corrected prices as for any new revision (or a repair offers them, if you turned updates off). Costs already counted keep the prices they were counted with. A tariff saved before this release is recognised from its next price change.
+
 **Fixes**
 - Tonight's charge target is no longer lowered for the day after tomorrow's solar on a day that uses the charge up. With a **Day after tomorrow forecast sensor** set, a forecast above the battery's capacity took points off tonight's target whatever tomorrow looked like. On a dull day the plan asked for 100%, the day after's forecast took 16 points off (25.1 kWh on a 19 kWh battery), and the house then bought that energy at the day rate once the battery ran flat, although the battery had the same room for the day after's solar either way. Now the reduction is never more than the charge the simulated day still holds above your minimum SoC when it ends, so a day that runs the battery down gives nothing up and the reason has no `Overmorrow` note. A sunny tomorrow that leaves the battery charged still makes room as before.
 - The day after tomorrow's forecast is now scaled by the same recent accuracy factor as tomorrow's. Before, it was the provider's raw figure, so a provider that had been reading high could lower the target on a forecast the plan would not have trusted for tomorrow. The `Overmorrow` note in **Overnight Charge Reason** shows the scaled figure. Nothing needs changing on upgrade. See [Overnight charge target](docs/concepts.md#overnight-charge-target).
-
-## v0.26.0b1
-
-This is a beta. It takes up a correction the store makes to the tariff you follow. Costs already counted are not repriced yet: the repricing of the bill-period totals follows in a later beta.
-
-**Changed**
-- The tariff library `utility-tariffs-lib` is updated from 0.4.0 to 0.7.0. Home Assistant has one copy of each Python package, and the Utility Tariffs integration needs 0.7.0 to read gas tariffs and corrected revisions. With both integrations installed, the older pin could leave Utility Tariffs on 0.4.0, so adding a gas tariff failed with "The tariff store could not be read". Restart Home Assistant after the upgrade so it installs 0.7.0. It needs internet access once.
-- A tariff followed from the store now takes up a correction. When the store replaces a revision it published wrongly, with one that starts on the same day, your saved rates are updated to the corrected prices as for any new revision (or a repair offers them, if you turned updates off). Costs already counted keep the prices they were counted with. A tariff saved before this release is recognised from its next price change.
 
 ## v0.25.1
 
