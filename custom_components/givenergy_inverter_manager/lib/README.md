@@ -25,9 +25,11 @@ The tariff model, bill maths, time helpers, store client and plan ranking are wr
 `macuistin/utility-tariffs`. Home Assistant installs them from PyPI as the package `utility-tariffs-lib`,
 imported as `utility_tariffs_lib.tariff`, `.timeutil`, `.tariffstore` and `.tariffranking`.
 
-- Never patch it here. Change it in the store's repository and release it, then move the pin to the new version.
-- The pin is the one `requirements` line in `manifest.json`. `requirements-test.txt`,
-  `requirements-test-e2e.txt` and `tests/ha_e2e/requirements-floor.txt` carry the same line, and
+- Never patch it here. Change it in the store's repository and release it, then move the floor of the range to the new version.
+- The range is the one `requirements` line in `manifest.json`, `utility-tariffs-lib>=X.Y.Z,<1.0`.
+  Home Assistant keeps one copy of a package for every integration, so two exact pins would make
+  each put its own version back. `requirements-test.txt`, `requirements-test-e2e.txt` and
+  `tests/ha_e2e/requirements-floor.txt` install the floor, `utility-tariffs-lib==X.Y.Z`, and
   `tests/test_library_pin.py` fails when they differ.
 - A package here may import `utility_tariffs_lib` besides the standard library.
 - Code that reads this integration's option keys stays outside it, in `core/tariff.py` and
