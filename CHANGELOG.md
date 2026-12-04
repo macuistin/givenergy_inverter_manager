@@ -4,6 +4,9 @@ What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP
 
 ## Unreleased
 
+**Fixes**
+- The tariff library `utility-tariffs-lib` is updated from 0.8.0 to 0.9.1, so it matches the Utility Tariffs integration. Home Assistant keeps one copy of each Python package. With this integration pinning 0.8.0 and Utility Tariffs 1.8.0b4 pinning 0.9.1, the older pin could put 0.8.0 back and Utility Tariffs then failed to load ("cannot import name 'add_months'"), with nothing in the Utility Tariffs log. Restart Home Assistant after the upgrade so it installs the new library, which needs internet access once. Nothing about your tariff, bill or entities changes.
+
 ## v0.26.0
 
 This release takes up a correction the store makes to the tariff you follow, updates the tariff library and fixes tonight's charge target on a day that uses the charge up. Costs already counted are not repriced yet: the repricing of the bill-period totals follows in a later release. Restart Home Assistant after the upgrade so it installs the new library, which needs internet access once.
