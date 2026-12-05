@@ -420,7 +420,8 @@ DESCRIPTIONS: dict[str, str] = {
         "Includes grid energy stored in the battery."
     ),
     "immersion_cost_today": (
-        "Import cost attributed to the immersion, after the supplier discount and VAT."
+        "Import cost attributed to the immersion, after the supplier discount and VAT. "
+        "Estimated from the configured wattage while the switch is on."
     ),
     "import_cost_cheap_today": "Import cost while a timed rate period was active.",
     "import_cost_peak_today": (

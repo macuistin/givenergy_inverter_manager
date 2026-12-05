@@ -205,6 +205,12 @@ On the last day of the period the accrued and projected bill are both 101.70.
 
 Each cycle's import cost is priced at the rate in force, after the supplier discount and VAT, so a cost sensor is the bare rate times the energy, scaled by that discount and VAT factor. The standing charge and the levy are not in it. The EV charger and the immersion each take their share of the house load, applied to the import that fed the load. Import above the load went into the battery and stays in the rest of the house. The split feeds EV Charging Cost Today, Immersion Cost Today and House Cost Today. Costs are also recorded per rate period name.
 
+These three are estimates from power readings, so read them with these limits:
+
+- **Immersion.** Its power is the **Immersion element power** you entered, counted for as long as the switch is on. If the heater's own thermostat cuts the element off while the switch stays on, energy and cost are still counted.
+- **Unavailable readings.** An unavailable EV charger power counts as no power, so that import is charged to the rest of the house. An unavailable grid power adds no cost at all.
+- **Restarts and gaps.** Time while Home Assistant was stopped, and any gap over an hour, adds no cost (see [Concepts](concepts.md#the-30-second-cycle)). Today's import and house kWh can come from the inverter's own counters, which do include that time, so cost divided by kWh can look low on such a day.
+
 ## Other fields
 
 Take every value from your supplier bill or tariff sheet. The setup form has no prices filled in for the base and export rate, and the bill details start at 0 (a billing day of 1). An install set up before 0.18 may still hold placeholder values from an Irish domestic tariff. They are not a recommendation, so replace all of them.
