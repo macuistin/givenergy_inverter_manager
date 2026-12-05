@@ -24,6 +24,8 @@ Enable Battery Charged Today in **Settings → Devices & Services → GivEnergy 
 
 Import Cost Today and Export Earnings Today are monetary sensors with state class `total` and the same midnight reset. They apply your tariff rates, supplier discount and VAT, and the currency symbol you chose. See [Tariff](tariff.md#bill-line-items).
 
+EV Charging Cost Today, Immersion Cost Today and House Cost Today exist for today only. For a week or a month, add a **Statistics graph** card for the sensor, choose the period and show the change. Their [limits](tariff.md#where-costs-go) apply.
+
 Current Rate uses the bare currency symbol as its unit, not a per-kWh unit. Use the two cost sensors above for costs.
 
 ## If a total looks wrong
