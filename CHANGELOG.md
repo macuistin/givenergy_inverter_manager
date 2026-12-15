@@ -4,6 +4,9 @@ What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP
 
 ## Unreleased
 
+**Changed**
+- The tariff library `utility-tariffs-lib` is updated from 0.9.1 to 0.13.0, so it matches the Utility Tariffs integration. Restart Home Assistant after the upgrade so it installs the new library, which needs internet access once. Nothing about your tariff, bill or entities changes.
+
 ## v0.26.1
 
 This release fixes a clash with the Utility Tariffs integration that stopped Utility Tariffs loading. Restart Home Assistant after the upgrade, with internet access once, so it installs the new library. Nothing else needs changing on upgrade.
