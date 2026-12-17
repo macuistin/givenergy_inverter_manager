@@ -80,7 +80,8 @@ def _extra_device(
 
 
 def _base(real: dict[str, Any]) -> dict[str, Any]:
-    return copy.deepcopy(real["states"])
+    states: dict[str, Any] = copy.deepcopy(real["states"])
+    return states
 
 
 def _charger(prefix: str, serial: str, connection: str, state: str, mode: str) -> dict[str, Any]:
