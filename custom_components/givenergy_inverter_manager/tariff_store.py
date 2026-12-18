@@ -141,14 +141,6 @@ class TariffStoreAccess:
         ends = rows[max(rows, key=int)].get("effective_to")
         return date.fromisoformat(ends) if ends else None
 
-    async def async_area_for_region(  # noqa: PLR0913
-        self, country: str, provider: str, tariff: str, on: date, region: str | None
-    ) -> str | None:
-        """The area key whose row names the region, or None when no row does."""
-        return await self._run(
-            partial(self._store.area_for_region, country, provider, tariff, on, region)
-        )
-
     async def async_definition(  # noqa: PLR0913
         self,
         country: str,

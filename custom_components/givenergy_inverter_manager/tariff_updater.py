@@ -13,7 +13,7 @@ be read changes nothing and raises nothing: the saved rates keep working.
 from __future__ import annotations
 
 import logging
-from datetime import date, timedelta
+from datetime import date
 from typing import TYPE_CHECKING, Any
 
 from .conf import CONF_BILL_START_DAY, CONF_TARIFF_SOURCE
@@ -65,7 +65,7 @@ async def _follow_successor(
     store: TariffStoreAccess, cfg: dict[str, Any], today: date
 ) -> UpdateDecision | None:
     """The move to the plan in force that took over from the ended one, or None when there is
-    none, or when no area of it is certain to fit. The store names the successor, never a guess."""
+    none, or when it is sold in more than one area. The store names the successor, never a guess."""
     record = cfg[CONF_TARIFF_SOURCE]
     country, here = record["country"], (record["provider"], record["tariff"])
     seen = {here}
@@ -80,34 +80,16 @@ async def _follow_successor(
             if target[1] not in listed:
                 here = target
                 continue
-            area = await _area_after(store, record, (here, target), first_day)
-            if area is None:
+            areas = await store.async_areas(country, *target, first_day)
+            if len(areas) != 1:  # a plan sold in several areas needs the household to choose
                 return None
+            area = next(iter(areas))
             definition = await store.async_definition(country, *target, today, area=area)
             picked = {"provider": target[0], "tariff": target[1], "area": area}
             return moved(record, picked, definition, cfg, int(cfg.get(CONF_BILL_START_DAY, 1)))
     except STORE_ERRORS as err:
         _LOG.debug("The plan that took over could not be read: %s", err)
     return None
-
-
-async def _area_after(
-    store: TariffStoreAccess,
-    record: dict[str, Any],
-    route: tuple[tuple[str, str], tuple[str, str]],
-    first_day: date,
-) -> str | None:
-    """The area of the new plan that fits the household, or None when none is certain."""
-    country, (here, target) = record["country"], route
-    areas = await store.async_areas(country, *target, first_day)
-    if len(areas) == 1:
-        return next(iter(areas))
-    old = await store.async_definition(
-        country, *here, first_day - timedelta(days=1), area=record["area"]
-    )
-    if old.region is None:
-        return None
-    return await store.async_area_for_region(country, *target, first_day, old.region)
 
 
 def _announce_update(hass: HomeAssistant, entry: ConfigEntry, decision: UpdateDecision) -> None:

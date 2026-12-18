@@ -5,7 +5,7 @@ What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP
 ## Unreleased
 
 **Changed**
-- **A plan that ended moves to the plan that took over.** When the tariff store names the plan that replaces the one you follow, and updates are on, your saved rates become the new plan's from the day it starts. A notification says so and Undo puts the old plan back. With updates off, a repair offers the move. With no named successor, or no area of it that fits your home, nothing moves and the repair that says the store no longer lists your tariff is raised as before.
+- **A plan that ended moves to the plan that took over.** When the tariff store names the plan that replaces the one you follow, and updates are on, your saved rates become the new plan's from the day it starts. A notification says so and Undo puts the old plan back. With updates off, a repair offers the move. With no named successor, or it is sold in more than one area, nothing moves and the repair that says the store no longer lists your tariff is raised as before.
 
 ## v0.26.2
 

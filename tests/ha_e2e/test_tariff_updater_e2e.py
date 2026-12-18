@@ -158,6 +158,47 @@ async def test_an_ended_plan_moves_to_the_plan_the_store_names(
     assert "has ended" in notices[0][0]
 
 
+async def test_a_plan_that_took_over_and_then_ended_is_followed_on_to_the_next(
+    hass, hass_in_scenario, service_calls, monkeypatch, tmp_path
+):
+    files = _ended_with_successor("2026-03-01")
+    middle = tariff(effective_from="2026-03-01", effective_to="2026-06-01", replaced_by="p/last")
+    middle["areas"] = _areas({"Day": "0.35", "Night": "0.17"})
+    last = tariff(effective_from="2026-06-01", name="Last")
+    last["areas"] = _areas({"Day": "0.5", "Night": "0.25"})
+    files["p/next/1.json"] = middle
+    files["p/last/1.json"] = last
+    entry = await _loaded(hass, monkeypatch, FOLLOWING, _store(hass, tmp_path, files))
+
+    assert entry.options["base_rate"] == 0.5
+    assert entry.options["tariff_source"]["tariff"] == "last"
+
+
+async def test_plans_that_name_each_other_do_not_loop_and_ask_for_attention(
+    hass, hass_in_scenario, service_calls, monkeypatch, tmp_path
+):
+    files = _ended_with_successor()
+    files["p/next/1.json"]["effective_to"] = "2026-06-10"
+    files["p/next/1.json"]["replaced_by"] = "p/plan"
+    entry = await _loaded(hass, monkeypatch, FOLLOWING, _store(hass, tmp_path, files))
+
+    assert entry.options["base_rate"] == 0.3
+    assert _issue(hass, repairs.ISSUE_TARIFF_NEEDS_ATTENTION) is not None
+
+
+async def test_a_successor_sold_in_several_areas_is_not_guessed(
+    hass, hass_in_scenario, service_calls, monkeypatch, tmp_path
+):
+    files = _ended_with_successor()
+    files["p/next/1.json"]["areas"]["rural"] = {
+        "label": "Rural", "standing": "1.1", "rates": NEW_RATES,
+    }
+    entry = await _loaded(hass, monkeypatch, FOLLOWING, _store(hass, tmp_path, files))
+
+    assert entry.options["base_rate"] == 0.3
+    assert _issue(hass, repairs.ISSUE_TARIFF_NEEDS_ATTENTION) is not None
+
+
 async def test_an_ended_plan_with_no_successor_still_asks_for_attention(
     hass, hass_in_scenario, service_calls, monkeypatch, tmp_path
 ):
