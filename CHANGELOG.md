@@ -4,6 +4,10 @@ What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP
 
 ## Unreleased
 
+**Added**
+
+- **Listed under Solar and batteries.** The integration now says which category it belongs to, so it is easier to find in the Home Assistant integration list and the Marketplace. Nothing changes in your setup.
+
 ## v0.26.2
 
 This release updates the tariff library so it matches the Utility Tariffs integration. Restart Home Assistant after the upgrade, with internet access once, so it installs the new library.
