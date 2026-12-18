@@ -8,6 +8,9 @@
     "recorder",
     "websocket_api"
   ],
+  "categories": [
+    "energy.solar_batteries"
+  ],
   "codeowners": [
     "@macuistin"
   ],

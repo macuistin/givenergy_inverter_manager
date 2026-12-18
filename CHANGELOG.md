@@ -4,6 +4,10 @@ What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP
 
 ## Unreleased
 
+**Added**
+
+- **Listed under Solar and batteries.** The integration now says which category it belongs to, so it is easier to find in the Home Assistant integration list and the Marketplace. Nothing changes in your setup.
+
 **Changed**
 - **A plan that ended moves to the plan that took over.** When the tariff store names the plan that replaces the one you follow, and updates are on, your saved rates become the new plan's from the day it starts. A notification says so and Undo puts the old plan back. With updates off, a repair offers the move. With no named successor, or it is sold in more than one area, nothing moves and the repair that says the store no longer lists your tariff is raised as before.
 
