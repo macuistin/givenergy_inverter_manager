@@ -4,6 +4,10 @@ What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP
 
 ## Unreleased
 
+**Changed**
+
+- **The declared quality scale tier is now Gold, not Platinum.** The tariff store client still runs on a worker thread, so the Platinum rule for an async library is not met yet. `quality_scale.yaml` says so, and the integration goes back to Platinum when the client is async. No entity, setting or behaviour changes.
+
 ## v0.27.0b1
 
 This pre-release moves a followed plan to the plan that took over when the tariff store says it has ended, and lists the integration under Solar and batteries. Nothing needs changing on upgrade.
