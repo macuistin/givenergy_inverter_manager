@@ -4,6 +4,10 @@ What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP
 
 ## Unreleased
 
+## v0.27.0b1
+
+This pre-release moves a followed plan to the plan that took over when the tariff store says it has ended, and lists the integration under Solar and batteries. Nothing needs changing on upgrade.
+
 **Added**
 
 - **Listed under Solar and batteries.** The integration now says which category it belongs to, so it is easier to find in the Home Assistant integration list and the Marketplace. Nothing changes in your setup.
