@@ -16,6 +16,7 @@ from custom_components.givenergy_inverter_manager.core.tariff_update import (
     Outcome,
     decide,
     ended,
+    moved,
     undo,
 )
 from custom_components.givenergy_inverter_manager.core.wizard_store import (
@@ -169,3 +170,31 @@ def test_the_same_revision_is_not_a_correction() -> None:
     assert decide(record, _revised(_definition(date(2026, 1, 1)), 1), options, 1).outcome is (
         Outcome.CURRENT
     )
+
+
+def test_an_ended_plan_moves_to_the_plan_that_took_over_and_undo_puts_it_back() -> None:
+    record, options = _saved()
+    picked = {"provider": "acme", "tariff": "home-2027", "area": "all"}
+    successor = _definition(date(2027, 1, 1), base_rate=0.4)
+
+    decision = moved(record, picked, successor, options, 1)
+
+    assert decision.outcome is Outcome.APPLY
+    assert decision.options["base_rate"] == 0.4
+    assert decision.record["tariff"] == "home-2027"
+    assert decision.record["effective_from"] == "2027-01-01"
+    assert decision.replaced == "Household Tariff from the saved options"
+    back = undo(decision.record)
+    assert back is not None
+    assert back["base_rate"] == 0.365
+    assert back["tariff_source"]["tariff"] == "home"
+
+
+def test_with_updates_off_the_move_is_only_offered() -> None:
+    record, options = _saved(auto_update=False)
+    picked = {"provider": "acme", "tariff": "home-2027", "area": "all"}
+
+    decision = moved(record, picked, _definition(date(2027, 1, 1)), options, 1)
+
+    assert decision.outcome is Outcome.OFFER
+    assert decision.options == {}

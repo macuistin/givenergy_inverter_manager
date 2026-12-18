@@ -215,7 +215,7 @@ You chose a tariff from the list and turned automatic updates off. The store now
 
 ## Your tariff needs attention
 
-The repair appears for a tariff chosen from the list when the store no longer lists it, or when its newest prices use a rule the saved rates cannot hold, such as a rate that starts between half hours. Your saved rates stay as they were and costs still use them. Check the tariff against your bill, then open **Configure**, then **Tariff** to choose another tariff or enter the rates by hand. The repair clears when the saved tariff is one the store still lists and can be held.
+The repair appears for a tariff chosen from the list when the store no longer lists it and names no plan that took over (when it does, the saved rates move to that plan and a notification says so), or when its newest prices use a rule the saved rates cannot hold, such as a rate that starts between half hours. Your saved rates stay as they were and costs still use them. Check the tariff against your bill, then open **Configure**, then **Tariff** to choose another tariff or enter the rates by hand. The repair clears when the saved tariff is one the store still lists and can be held.
 
 ## Daily sensors are frozen after an upgrade
 

@@ -21,7 +21,7 @@ from custom_components.givenergy_inverter_manager.tariff_store import (
     session_reader,
 )
 from tests.support.building import build_store
-from tests.support.store_fixtures import write_store
+from tests.support.store_fixtures import tariff, write_store
 
 DAY = date(2026, 11, 12)
 
@@ -194,3 +194,19 @@ async def test_two_readers_of_one_install_never_read_the_store_at_the_same_time(
     two = TariffStoreAccess(hass, object())  # type: ignore[arg-type]
     await asyncio.gather(one._run(lambda: 1), two._run(lambda: 2), one._run(lambda: 3))
     assert overlap == 1
+
+
+async def test_the_store_names_the_plan_that_took_over_and_the_day_the_old_one_ended(
+    tmp_path: Path,
+) -> None:
+    folder = write_store(tmp_path, {
+        "p/plan/1.json": tariff(effective_from="2026-01-01", effective_to="2026-06-01", replaced_by="p/next"),
+        "p/next/1.json": tariff(effective_from="2026-06-01", name="Next"),
+    })
+    build_store(folder)
+    access = _access(folder, tmp_path / "cache")
+
+    assert await access.async_replaced_by("IE", "p", "plan") == ("p", "next")
+    assert await access.async_replaced_by("IE", "p", "next") is None
+    assert await access.async_last_day("IE", "p", "plan") == date(2026, 6, 1)
+    assert await access.async_last_day("IE", "p", "next") is None
