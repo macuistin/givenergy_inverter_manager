@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from custom_components.givenergy_inverter_manager import tariff_updater
+from custom_components.givenergy_inverter_manager.core.tariff_update import Outcome, UpdateDecision
 
 RECORD = {"provider_name": "P Energy", "name": "Plan", "effective_from": "2026-01-01"}
 
@@ -18,7 +19,8 @@ def _announce(*, corrected: bool) -> str:
     with patch.dict(
         "sys.modules", {"homeassistant.components.persistent_notification": persistent}
     ), patch("homeassistant.components.persistent_notification", persistent, create=True):
-        tariff_updater._announce_update(MagicMock(), entry, RECORD, corrected=corrected)  # type: ignore[arg-type]
+        decision = UpdateDecision(Outcome.APPLY, record=RECORD, corrected=corrected)
+        tariff_updater._announce_update(MagicMock(), entry, decision)  # type: ignore[arg-type]
     return str(persistent.async_create.call_args.args[1])
 
 

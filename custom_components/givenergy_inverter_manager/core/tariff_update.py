@@ -41,6 +41,7 @@ class UpdateDecision:
     record: dict[str, Any] = field(default_factory=dict)
     reasons: list[str] = field(default_factory=list)
     corrected: bool = False  # the store replaced the revision the options were copied from
+    replaced: str = ""  # the label of the ended plan this one took over from, when it did
 
 
 CURRENT = UpdateDecision(Outcome.CURRENT)
@@ -80,6 +81,36 @@ def decide(
         return UpdateDecision(Outcome.OFFER, record=new_record, corrected=corrected)
     return UpdateDecision(
         Outcome.APPLY, options=choice.options, record=new_record, corrected=corrected
+    )
+
+
+def moved(  # noqa: PLR0913
+    record: Mapping[str, Any],
+    picked: Mapping[str, str],
+    definition: TariffDefinition,
+    options: Mapping[str, Any],
+    bill_start_day: int,
+) -> UpdateDecision:
+    """Follow a plan that ended to the plan the store names as taking over.
+
+    *picked* holds the provider, tariff and area of the new plan. With updates on the saved rates
+    become the new plan's whole, as for a new revision, and Undo puts the ended plan back. With
+    updates off the move is offered.
+    """
+    choice = choose_tariff(definition, bill_start_day, record.get("export_rate"))
+    if not choice.usable:
+        return UpdateDecision(Outcome.ATTENTION, reasons=choice.reasons)
+    label = f"{record.get('provider_name', '')} {record.get('name', '')}".strip()
+    new_record = {
+        **_next_record(record, definition, options, choice.options),
+        "provider": picked["provider"],
+        "tariff": picked["tariff"],
+        "area": picked["area"],
+    }
+    if not record.get("auto_update", True):
+        return UpdateDecision(Outcome.OFFER, record=new_record, replaced=label)
+    return UpdateDecision(
+        Outcome.APPLY, options=choice.options, record=new_record, replaced=label
     )
 
 

@@ -125,6 +125,22 @@ class TariffStoreAccess:
     ) -> dict[str, str]:
         return await self._run(partial(self._store.areas, country, provider, tariff, on))
 
+    async def async_replaced_by(
+        self, country: str, provider: str, tariff: str
+    ) -> tuple[str, str] | None:
+        """(provider, tariff) the store names as the plan that took over, or None."""
+        block = await self._run(partial(self._store.country, country))
+        target = block["providers"][provider]["tariffs"][tariff].get("replaced_by")
+        found, _, name = (target or "").partition("/")
+        return (found, name) if name else None
+
+    async def async_last_day(self, country: str, provider: str, tariff: str) -> date | None:
+        """The day the newest revision of a tariff ends, or None while it is open."""
+        block = await self._run(partial(self._store.country, country))
+        rows = block["providers"][provider]["tariffs"][tariff]["revisions"]
+        ends = rows[max(rows, key=int)].get("effective_to")
+        return date.fromisoformat(ends) if ends else None
+
     async def async_definition(  # noqa: PLR0913
         self,
         country: str,
