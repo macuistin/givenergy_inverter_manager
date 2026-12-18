@@ -1,6 +1,9 @@
 {
   "domain": "givenergy_inverter_manager",
   "name": "GivEnergy Inverter Manager",
+  "categories": [
+    "energy.solar_batteries"
+  ],
   "after_dependencies": [
     "frontend",
     "http",
