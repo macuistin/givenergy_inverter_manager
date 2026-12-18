@@ -22,5 +22,5 @@
   "requirements": [
     "utility-tariffs-lib>=0.15.0,<1.0"
   ],
-  "version": "0.26.2"
+  "version": "0.27.0b1"
 }
