@@ -30,8 +30,8 @@ from conftest import (
 from homeassistant.config_entries import SOURCE_USER
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from utility_tariffs_lib.tariffstore import (
-    FolderCache,
-    Store,
+    AsyncFolderCache,
+    AsyncStore,
     folder_reader,
 )
 from wizard_support import choose, open_page, submit, submit_raw, walk_options_forms
@@ -54,7 +54,7 @@ from custom_components.givenergy_inverter_manager.const import (
 from custom_components.givenergy_inverter_manager.tariff_store import TariffStoreAccess
 from custom_components.givenergy_inverter_manager.wizard import store_steps
 from tests.support.building import build_store
-from tests.support.store_fixtures import tariff, write_store
+from tests.support.store_fixtures import async_reader, tariff, write_store
 
 GOLDEN = Path(__file__).parent / "golden" / "config_flow_forms.json"
 
@@ -262,7 +262,7 @@ async def _collect_forms(hass) -> dict:
 async def test_forms_match_the_golden_snapshot(hass, monkeypatch, tmp_path):
     folder = write_store(tmp_path, {"p/plan/1.json": tariff(effective_from="2026-01-01")})
     build_store(folder)
-    store = Store(folder_reader(folder), FolderCache(tmp_path / "cache"))
+    store = AsyncStore(async_reader(folder_reader(folder)), AsyncFolderCache(tmp_path / "cache"))
     monkeypatch.setattr(
         store_steps, "TariffStoreAccess", lambda _hass: TariffStoreAccess(hass, store)
     )

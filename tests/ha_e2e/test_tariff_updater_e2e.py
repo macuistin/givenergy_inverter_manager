@@ -15,8 +15,8 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from utility_tariffs_lib.tariffstore import (
-    FolderCache,
-    Store,
+    AsyncFolderCache,
+    AsyncStore,
     folder_reader,
 )
 
@@ -25,7 +25,7 @@ from custom_components.givenergy_inverter_manager.const import DOMAIN
 from custom_components.givenergy_inverter_manager.core.wizard_store import choose_tariff
 from custom_components.givenergy_inverter_manager.tariff_store import TariffStoreAccess
 from tests.support.building import build_store
-from tests.support.store_fixtures import tariff, write_store
+from tests.support.store_fixtures import async_reader, tariff, write_store
 
 TODAY = date(2026, 6, 15)
 FOLLOWING = {
@@ -54,7 +54,8 @@ def _areas(rates: dict[str, str]) -> dict:
 def _store(hass, tmp_path: Path, files: dict[str, dict]) -> TariffStoreAccess:
     folder = write_store(tmp_path, files)
     build_store(folder)
-    return TariffStoreAccess(hass, Store(folder_reader(folder), FolderCache(tmp_path / "cache")))
+    store = AsyncStore(async_reader(folder_reader(folder)), AsyncFolderCache(tmp_path / "cache"))
+    return TariffStoreAccess(hass, store)
 
 
 def _revisions(second_start: str = "2026-06-01") -> dict[str, dict]:
@@ -226,7 +227,7 @@ async def test_an_unreadable_store_changes_nothing_and_raises_nothing(
 ):
     store = _store(hass, tmp_path, _revisions())
     entry = await _loaded(hass, monkeypatch, FOLLOWING, store)
-    flaky = TariffStoreAccess(hass, Store(_unreadable, FolderCache(tmp_path / "empty")))
+    flaky = TariffStoreAccess(hass, AsyncStore(async_reader(_unreadable), AsyncFolderCache(tmp_path / "empty")))
 
     assert await tariff_updater.async_check_tariff(hass, entry, flaky, TODAY) is None
     assert _issue(hass, repairs.ISSUE_TARIFF_NEEDS_ATTENTION) is None

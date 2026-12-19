@@ -4,6 +4,10 @@ What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP
 
 ## Unreleased
 
+**Changed**
+
+- **The tariff store is read without a worker thread.** The setup screens, the daily tariff check and the plan ranking now use the tariff library's async client through Home Assistant's web session. Nothing changes in your setup. This is what lets the integration keep declaring the Platinum tier of the Home Assistant quality scale.
+
 ## v0.27.0b1
 
 This pre-release moves a followed plan to the plan that took over when the tariff store says it has ended, and lists the integration under Solar and batteries. Nothing needs changing on upgrade.

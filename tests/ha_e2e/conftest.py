@@ -325,6 +325,21 @@ if not _PLUGIN_MISSING:
         return None
 
     @pytest.fixture(autouse=True)
+    def _tariff_store_offline(monkeypatch):
+        """Keep the real tariff store off the internet, as the tests have no network.
+
+        A store given to `TariffStoreAccess` is unaffected. The one made by default, for example
+        by the plan ranking that starts with the entry, finds the store unreachable and answers
+        from an empty cache, which is what an install with no connection does.
+        """
+        from custom_components.givenergy_inverter_manager import tariff_store
+
+        async def unreachable(path: str) -> bytes:
+            raise OSError("no network in the tests")
+
+        monkeypatch.setattr(tariff_store, "_reader", lambda *_args, **_kwargs: unreachable)
+
+    @pytest.fixture(autouse=True)
     def _no_write_retry_delay(monkeypatch):
         """Skip the real 2 s sleeps in the GivTCP write retry loops."""
         monkeypatch.setattr(

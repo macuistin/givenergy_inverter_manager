@@ -14,8 +14,8 @@ from conftest import MIDDAY, SERIAL, full_config_data
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from utility_tariffs_lib.tariffstore import (
-    FolderCache,
-    Store,
+    AsyncFolderCache,
+    AsyncStore,
     folder_reader,
 )
 from wizard_support import choose, submit
@@ -24,7 +24,7 @@ from custom_components.givenergy_inverter_manager.const import DOMAIN
 from custom_components.givenergy_inverter_manager.tariff_store import TariffStoreAccess
 from custom_components.givenergy_inverter_manager.wizard import store_steps
 from tests.support.building import build_store
-from tests.support.store_fixtures import tariff, write_store
+from tests.support.store_fixtures import async_reader, tariff, write_store
 
 FOLLOWING = {
     "kind": "store",
@@ -54,7 +54,7 @@ def _entry(source: dict | None = None) -> MockConfigEntry:
 def _use_store(monkeypatch, hass, tmp_path: Path, reader=None) -> None:
     folder = write_store(tmp_path, {"p/plan/1.json": tariff(effective_from="2026-01-01")})
     build_store(folder)
-    store = Store(reader or folder_reader(folder), FolderCache(tmp_path / "cache"))
+    store = AsyncStore(async_reader(reader or folder_reader(folder)), AsyncFolderCache(tmp_path / "cache"))
     monkeypatch.setattr(
         store_steps, "TariffStoreAccess", lambda _hass: TariffStoreAccess(hass, store)
     )

@@ -9,7 +9,7 @@ rules:
   common-modules: done         # coordinator.py, const.py, rules.py
   config-flow-test-coverage: done  # config_flow.py, config_helpers.py and every file in wizard/ are at 100% line coverage in the end-to-end suite (tests/ha_e2e, pytest --cov)
   config-flow: done            # setup wizard (your system with a checklist, tariff, tariff rates, forecast, hot water, confirm) with GivTCP, EV charger and forecast sensor discovery
-  dependency-transparency: done  # requirements: [] — relies only on HA built-ins
+  dependency-transparency: done  # the one requirement, utility-tariffs-lib, is on PyPI, built and published from public CI with a trusted publisher
   docs-actions: done           # docs/actions.md documents all six actions
   docs-conditions:
     status: exempt
@@ -70,11 +70,7 @@ rules:
   stale-devices: done          # remove_stale_devices at setup and async_remove_config_entry_device for the user; tests/ha_e2e/test_device_lifecycle_e2e.py
 
   # ── Platinum ─────────────────────────────────────────────────────────────────
-  async-dependency:
-    status: exempt
-    comment: There is no library in requirements, because the inverter is reached through GivTCP's Home Assistant entities and services. Ends if lib/givtcp is published as a package or opens its own connection, and that client must then stay async.
-  inject-websession:
-    status: exempt
-    comment: The integration makes no outbound HTTP request. The only aiohttp use serves the dashboard script to the browser (strategy.py). Ends if lib/givtcp or any other client opens its own HTTP connection, which must then use the websession Home Assistant provides.
+  async-dependency: done       # utility-tariffs-lib reads the store with its async client (AsyncStore) through Home Assistant's web session; no executor job does I/O (tariff_store.py)
+  inject-websession: done      # the tariff store is read through Home Assistant's shared aiohttp session (tariff_store.py); the dashboard route only serves a script
   strict-typing: done          # CI runs mypy strict over the whole integration and packages/givtcp_mock/src with no module exempt, and py.typed ships in the integration folder
   

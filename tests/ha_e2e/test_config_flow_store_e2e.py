@@ -13,8 +13,8 @@ from conftest import MIDDAY
 from homeassistant.data_entry_flow import FlowResultType
 from setup_support import finish, manager, start, unload
 from utility_tariffs_lib.tariffstore import (
-    FolderCache,
-    Store,
+    AsyncFolderCache,
+    AsyncStore,
     StoreError,
     folder_reader,
     layout,
@@ -24,7 +24,7 @@ from wizard_support import choose, submit, submit_raw
 from custom_components.givenergy_inverter_manager.tariff_store import TariffStoreAccess
 from custom_components.givenergy_inverter_manager.wizard import store_steps
 from tests.support.building import build_store
-from tests.support.store_fixtures import tariff, write_store
+from tests.support.store_fixtures import async_reader, tariff, write_store
 
 
 @pytest.fixture
@@ -33,7 +33,7 @@ def scenario():
 
 
 def _use_store(monkeypatch, hass, folder: Path, cache: Path, reader=None) -> None:
-    store = Store(reader or folder_reader(folder), FolderCache(cache))
+    store = AsyncStore(async_reader(reader or folder_reader(folder)), AsyncFolderCache(cache))
     monkeypatch.setattr(store_steps, "TariffStoreAccess", lambda _hass: TariffStoreAccess(hass, store))
 
 
@@ -251,7 +251,7 @@ async def test_a_call_that_fails_late_ends_in_typing_the_rates_in(
     hass, hass_in_scenario, service_calls, monkeypatch, tmp_path, fails, last_pick
 ):
     folder = _built(tmp_path, tariff(effective_from="2026-01-01"))
-    store = Store(folder_reader(folder), FolderCache(tmp_path / "cache"))
+    store = AsyncStore(async_reader(folder_reader(folder)), AsyncFolderCache(tmp_path / "cache"))
     monkeypatch.setattr(store_steps, "TariffStoreAccess", lambda _h: _Failing(hass, store, fails))
     values = {"country": "IE", "provider": "p", "tariff": "plan", "area": "rural"}
 
