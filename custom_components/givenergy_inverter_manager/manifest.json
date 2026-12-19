@@ -21,7 +21,7 @@
   "integration_type": "device",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/macuistin/givenergy_inverter_manager/issues",
-  "quality_scale": "gold",
+  "quality_scale": "platinum",
   "requirements": [
     "utility-tariffs-lib>=0.15.0,<1.0"
   ],

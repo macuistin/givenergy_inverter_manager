@@ -10,15 +10,15 @@ from typing import Any
 
 import pytest
 from utility_tariffs_lib.tariffstore import (
-    FolderCache,
-    Store,
+    AsyncFolderCache,
+    AsyncStore,
     StoreError,
     folder_reader,
 )
 
 from custom_components.givenergy_inverter_manager.tariff_store import (
     TariffStoreAccess,
-    session_reader,
+    _reader,
 )
 from tests.support.building import build_store
 from tests.support.store_fixtures import tariff, write_store
@@ -44,8 +44,15 @@ def tariffs(tmp_path: Path) -> Path:
     return folder
 
 
+def _async(read: Any) -> Any:
+    async def fetch(path: str) -> bytes:
+        return read(path)
+
+    return fetch
+
+
 def _access(tariffs: Path, cache: Path) -> TariffStoreAccess:
-    store = Store(folder_reader(tariffs), FolderCache(cache))
+    store = AsyncStore(_async(folder_reader(tariffs)), AsyncFolderCache(cache))
     return TariffStoreAccess(FakeHass(), store)  # type: ignore[arg-type]
 
 
@@ -73,12 +80,12 @@ async def test_a_tariff_already_read_is_still_readable_with_no_network(
     cache = tmp_path / "cache"
     await _access(tariffs, cache).async_definition("IE", "p", "plan", DAY, "urban")
 
-    def unreachable(path: str) -> bytes:
+    async def unreachable(path: str) -> bytes:
         raise OSError("no network")
 
     offline = TariffStoreAccess(
         FakeHass(),  # type: ignore[arg-type]
-        Store(unreachable, FolderCache(cache), max_age=0),
+        AsyncStore(unreachable, AsyncFolderCache(cache), max_age=0),
     )
     definition = await offline.async_definition("IE", "p", "plan", DAY, "urban")
     assert definition.country == "IE"
@@ -86,12 +93,12 @@ async def test_a_tariff_already_read_is_still_readable_with_no_network(
 
 
 async def test_a_store_never_read_and_unreachable_is_an_error(tmp_path: Path) -> None:
-    def unreachable(path: str) -> bytes:
+    async def unreachable(path: str) -> bytes:
         raise OSError("no network")
 
     access = TariffStoreAccess(
         FakeHass(),  # type: ignore[arg-type]
-        Store(unreachable, FolderCache(tmp_path / "cache")),
+        AsyncStore(unreachable, AsyncFolderCache(tmp_path / "cache")),
     )
     with pytest.raises(StoreError):
         await access.async_countries()
@@ -99,10 +106,10 @@ async def test_a_store_never_read_and_unreachable_is_an_error(tmp_path: Path) ->
 
 def test_the_reader_refuses_a_store_that_is_not_https() -> None:
     with pytest.raises(ValueError, match="https"):
-        session_reader(FakeHass(), "http://example.invalid/tariffs")  # type: ignore[arg-type]
+        _reader(FakeHass(), "http://example.invalid/tariffs", lambda _hass: object())  # type: ignore[arg-type]
 
 
-async def test_the_reader_fetches_on_the_event_loop_from_a_worker_thread() -> None:
+async def test_the_reader_fetches_through_the_web_session() -> None:
     seen: list[str] = []
 
     class Reply:
@@ -119,21 +126,25 @@ async def test_the_reader_fetches_on_the_event_loop_from_a_worker_thread() -> No
             return None
 
     class Session:
-        def get(self, url: str, timeout: Any) -> Reply:
+        def get(self, url: str, **kwargs: Any) -> Reply:
             seen.append(url)
             return Reply()
 
-    hass = FakeHass(asyncio.get_running_loop())
-    read = session_reader(
-        hass,  # type: ignore[arg-type]
+    read = _reader(
+        FakeHass(),  # type: ignore[arg-type]
         "https://example.invalid/tariffs/",
         lambda _hass: Session(),
     )
-    assert await asyncio.to_thread(read, "index.json") == b"{}"
+    assert await read("index.json") == b"{}"
     assert seen == ["https://example.invalid/tariffs/index.json"]
 
 
-async def test_the_default_access_reads_from_the_store_over_https(tmp_path: Path) -> None:
+async def test_the_default_access_reads_from_the_store_over_https(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from custom_components.givenergy_inverter_manager import tariff_store
+
+    monkeypatch.setattr(tariff_store, "_home_assistant_session", lambda _hass: object())
     hass = FakeHass()
     hass.config = SimpleNamespace(path=lambda *parts: str(tmp_path.joinpath(*parts)))
     access = TariffStoreAccess(hass)  # type: ignore[arg-type]
@@ -151,13 +162,12 @@ async def test_a_network_error_becomes_an_os_error_for_the_client() -> None:
     from aiohttp import ClientConnectionError
 
     class Session:
-        def get(self, url: str, timeout: Any) -> Any:
+        def get(self, url: str, **kwargs: Any) -> Any:
             raise ClientConnectionError("down")
 
-    hass = FakeHass(asyncio.get_running_loop())
-    read = session_reader(hass, "https://example.invalid/t", lambda _hass: Session())  # type: ignore[arg-type]
+    read = _reader(FakeHass(), "https://example.invalid/t", lambda _hass: Session())  # type: ignore[arg-type]
     with pytest.raises(OSError, match="down"):
-        await asyncio.to_thread(read, "index.json")
+        await read("index.json")
 
 
 def test_the_default_session_is_homes_assistants_shared_one(
@@ -174,25 +184,23 @@ def test_the_default_session_is_homes_assistants_shared_one(
     assert _home_assistant_session("hass") == ("session", "hass")  # type: ignore[arg-type]
 
 
-@pytest.mark.asyncio
 async def test_two_readers_of_one_install_never_read_the_store_at_the_same_time() -> None:
     """The update check and the plan ranking share one client, so their reads take turns."""
     running = 0
     overlap = 0
 
-    class Hass(FakeHass):
-        async def async_add_executor_job(self, call, *args):  # type: ignore[no-untyped-def]
-            nonlocal running, overlap
-            running += 1
-            overlap = max(overlap, running)
-            await asyncio.sleep(0.01)
-            running -= 1
-            return call(*args)
+    async def call() -> int:
+        nonlocal running, overlap
+        running += 1
+        overlap = max(overlap, running)
+        await asyncio.sleep(0.01)
+        running -= 1
+        return 1
 
-    hass = Hass()
+    hass = FakeHass()
     one = TariffStoreAccess(hass, object())  # type: ignore[arg-type]
     two = TariffStoreAccess(hass, object())  # type: ignore[arg-type]
-    await asyncio.gather(one._run(lambda: 1), two._run(lambda: 2), one._run(lambda: 3))
+    await asyncio.gather(one._run(call), two._run(call), one._run(call))
     assert overlap == 1
 
 

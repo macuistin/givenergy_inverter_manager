@@ -70,9 +70,7 @@ rules:
   stale-devices: done          # remove_stale_devices at setup and async_remove_config_entry_device for the user; tests/ha_e2e/test_device_lifecycle_e2e.py
 
   # ── Platinum ─────────────────────────────────────────────────────────────────
-  async-dependency:
-    status: todo
-    comment: utility-tariffs-lib has an async store client (AsyncStore), but tariff_store.py still drives the blocking Store from an executor thread and calls back into the event loop (session_reader). Move to AsyncStore, as ha-utility-tariffs does, then mark this done and raise quality_scale to platinum.
+  async-dependency: done       # utility-tariffs-lib reads the store with its async client (AsyncStore) through Home Assistant's web session; no executor job does I/O (tariff_store.py)
   inject-websession: done      # the tariff store is read through Home Assistant's shared aiohttp session (tariff_store.py); the dashboard route only serves a script
   strict-typing: done          # CI runs mypy strict over the whole integration and packages/givtcp_mock/src with no module exempt, and py.typed ships in the integration folder
   
