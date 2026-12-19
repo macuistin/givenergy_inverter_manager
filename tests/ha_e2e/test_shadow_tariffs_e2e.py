@@ -133,8 +133,8 @@ async def test_a_shadow_tariff_is_chosen_from_the_store_lists(
     hass, loaded_entry, monkeypatch, tmp_path
 ):
     from utility_tariffs_lib.tariffstore import (
-        FolderCache,
-        Store,
+        AsyncFolderCache,
+        AsyncStore,
         folder_reader,
     )
     from wizard_support import submit
@@ -142,11 +142,11 @@ async def test_a_shadow_tariff_is_chosen_from_the_store_lists(
     from custom_components.givenergy_inverter_manager.tariff_store import TariffStoreAccess
     from custom_components.givenergy_inverter_manager.wizard import store_steps
     from tests.support.building import build_store
-    from tests.support.store_fixtures import tariff, write_store
+    from tests.support.store_fixtures import async_reader, tariff, write_store
 
     folder = write_store(tmp_path, {"p/plan/1.json": tariff(effective_from="2026-01-01")})
     build_store(folder)
-    store = Store(folder_reader(folder), FolderCache(tmp_path / "cache"))
+    store = AsyncStore(async_reader(folder_reader(folder)), AsyncFolderCache(tmp_path / "cache"))
     monkeypatch.setattr(
         store_steps, "TariffStoreAccess", lambda _hass: TariffStoreAccess(hass, store)
     )
@@ -174,8 +174,8 @@ async def test_a_shadow_tariff_is_chosen_from_the_store_lists(
 
 async def test_a_cheaper_plan_is_searched_for_and_added(hass, loaded_entry, monkeypatch, tmp_path):
     from utility_tariffs_lib.tariffstore import (
-        FolderCache,
-        Store,
+        AsyncFolderCache,
+        AsyncStore,
         folder_reader,
     )
     from wizard_support import submit
@@ -183,14 +183,18 @@ async def test_a_cheaper_plan_is_searched_for_and_added(hass, loaded_entry, monk
     from custom_components.givenergy_inverter_manager.tariff_store import TariffStoreAccess
     from custom_components.givenergy_inverter_manager.wizard import shadow_search_steps
     from tests.support.building import build_store
-    from tests.support.store_fixtures import flat, write_store
+    from tests.support.store_fixtures import async_reader, flat, write_store
 
     folder = write_store(tmp_path, {"p/plan/1.json": flat(start="2026-01-01")})
     build_store(folder)
-    store = Store(folder_reader(folder), FolderCache(tmp_path / "cache"))
+    store = AsyncStore(async_reader(folder_reader(folder)), AsyncFolderCache(tmp_path / "cache"))
     monkeypatch.setattr(
         shadow_search_steps, "TariffStoreAccess", lambda _hass: TariffStoreAccess(hass, store)
     )
+    # The ranking that starts with the entry reads the same store, not the internet.
+    from custom_components.givenergy_inverter_manager import shadow_ranker
+
+    monkeypatch.setattr(shadow_ranker, "TariffStoreAccess", lambda _hass: TariffStoreAccess(hass, store))
     hass.config.country = "IE"
 
     result = await open_shadow_menu(hass, loaded_entry)
@@ -212,19 +216,20 @@ async def test_a_cheaper_plan_is_searched_for_and_added(hass, loaded_entry, monk
 
 async def _search_form(hass, loaded_entry, monkeypatch, tmp_path, files=None):
     from utility_tariffs_lib.tariffstore import (
-        FolderCache,
-        Store,
+        AsyncFolderCache,
+        AsyncStore,
         folder_reader,
     )
 
     from custom_components.givenergy_inverter_manager.tariff_store import TariffStoreAccess
     from custom_components.givenergy_inverter_manager.wizard import shadow_search_steps
     from tests.support.building import build_store
-    from tests.support.store_fixtures import flat, write_store
+    from tests.support.store_fixtures import async_reader, flat, write_store
 
     folder = write_store(tmp_path, {"p/plan/1.json": flat(start="2026-01-01")})
     build_store(folder)
-    store = Store(files or folder_reader(folder), FolderCache(tmp_path / "cache"))
+    reader = async_reader(files or folder_reader(folder))
+    store = AsyncStore(reader, AsyncFolderCache(tmp_path / "cache"))
     monkeypatch.setattr(
         shadow_search_steps, "TariffStoreAccess", lambda _hass: TariffStoreAccess(hass, store)
     )

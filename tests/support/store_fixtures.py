@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import json
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from utility_tariffs_lib.tariffstore import layout
@@ -14,6 +15,15 @@ BILL = {"period": {"rule": "monthly", "start_day": "$input.bill_start_day"},
 INPUTS = {"bill_start_day": {"type": "integer", "min": 1, "max": 28, "default": 1}}
 SOURCE = {"id": "example-source", "url": "https://example.test/prices"}
 META = {"country": "IE", "provider": "p", "tariff": "plan", "revision": 1}
+
+
+def async_reader(read: Callable[[str], bytes]) -> Callable[[str], Awaitable[bytes]]:
+    """A blocking reader (such as `folder_reader`) as the async reader `AsyncStore` takes."""
+
+    async def fetch(path: str) -> bytes:
+        return read(path)
+
+    return fetch
 
 
 def country(vat="9", code="IE") -> dict:
