@@ -48,6 +48,8 @@ uv pip install --python .venv-e2e/bin/python -r requirements-test-e2e.txt
 .venv-e2e/bin/python -m pytest tests/ha_e2e -q
 ```
 
+Both requirements files pin `habluetooth` to the version in Home Assistant's bluetooth manifest, which pip does not read. Move it when you move the plugin. `tests/ha_e2e/test_environment.py` fails until they match.
+
 Run it from the repository root. `tests/ha_e2e/pytest.ini` is picked up because it is the closest ini file to the test path. That keeps `tests/conftest.py` (the stubs) from loading, which would otherwise overwrite attributes on the real `homeassistant` modules.
 
 If you run `pytest tests/ha_e2e` in the stubbed suite's virtualenv, it reports one skip that points back to this page.

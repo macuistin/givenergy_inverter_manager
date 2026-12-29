@@ -37,3 +37,8 @@ def test_every_test_environment_installs_the_floor_of_the_range() -> None:
         lines = (ROOT / name).read_text(encoding="utf-8").splitlines()
         pins = {line.strip() for line in lines if line.startswith("utility-tariffs-lib")}
         assert pins == {f"utility-tariffs-lib=={_floor()}"}, name
+
+
+def test_the_beta_job_installs_the_floor_of_the_range() -> None:
+    workflow = (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8")
+    assert re.findall(r"utility-tariffs-lib==([\d.]+)", workflow) == [_floor()]
