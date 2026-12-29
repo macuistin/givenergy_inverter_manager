@@ -6,5 +6,7 @@
 # pins homeassistant==2026.5.0
 -e ./packages/givtcp_mock
 pytest-homeassistant-custom-component==0.13.329
+# Home Assistant's own pin, from its bluetooth manifest. See requirements-test-e2e.txt.
+habluetooth==6.1.0
 # The tariff libraries, at the commit the manifest pins.
 utility-tariffs-lib==0.15.0

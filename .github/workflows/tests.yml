@@ -156,6 +156,8 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-test-e2e.txt
       - name: Install dependencies
-        run: pip install --pre pytest-homeassistant-custom-component -e ./packages/givtcp_mock "utility-tariffs-lib==0.4.0"
+        run: |
+          pip install --pre pytest-homeassistant-custom-component -e ./packages/givtcp_mock "utility-tariffs-lib==0.15.0"
+          python scripts/install_ha_bluetooth_pin.py
       - name: Run end-to-end tests
         run: python -m pytest tests/ha_e2e -q

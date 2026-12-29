@@ -20,6 +20,9 @@ updates:
     # Dependabot must not raise it. The end-to-end plugin pins its own version.
     ignore:
       - dependency-name: homeassistant
+      # Both move by hand: habluetooth with Home Assistant's pin, the library with the manifest floor.
+      - dependency-name: habluetooth
+      - dependency-name: utility-tariffs-lib
     groups:
       python-test-dependencies:
         patterns: ["*"]
