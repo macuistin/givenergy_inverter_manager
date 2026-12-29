@@ -21,7 +21,6 @@ from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import ServiceValidationError
 
 from .const import (
-    CONF_STORED_DASHBOARD_URL_PATH,
     DOMAIN,
     SERVICE_COMPARE_TARIFF,
     SERVICE_EXPORT_ENERGY_DATA,
@@ -31,7 +30,6 @@ from .const import (
     SERVICE_UPDATE_DASHBOARD,
     SERVICE_YEAR_ON_YEAR,
 )
-from .controls import async_set_option
 from .core.engine import CoordinatorData
 from .core.rules import ApplianceRequest, RateContext, SiteReadings, suggest_appliance_run
 from .core.stored_dashboard import (
@@ -45,6 +43,12 @@ from .core.tariff import BillBreakdown, EnergyAccumulator, TariffConfig, build_t
 from .dashboard import async_host_facts, build_dashboard
 from .logging import get_logger
 from .repairs import async_delete_dashboard_out_of_date_issue
+from .stored_dashboard_options import (
+    asked_look,
+    remember_stored_dashboard,
+    stored_dashboard_look,
+    stored_dashboard_url_path,
+)
 
 if TYPE_CHECKING:
     from .coordinator import GivEnergyCoordinator
@@ -586,7 +590,9 @@ def _make_dashboard_yaml_handler(hass: HomeAssistant) -> _Handler:
         The file is written only when the call asks for it with write_file.
         """
         entry = primary_entry(hass)
-        facts = await async_host_facts(hass, is_admin=await _caller_is_admin(hass, call))
+        facts = await async_host_facts(
+            hass, is_admin=await _caller_is_admin(hass, call), look=stored_dashboard_look(entry)
+        )
         config = build_dashboard(hass, entry, facts)
         text = yaml.safe_dump(config, sort_keys=False, allow_unicode=True)
         response: dict[str, Any] = {"yaml": text, "views": len(config.get("views", []))}
@@ -646,15 +652,13 @@ async def async_dashboard_facts(hass: HomeAssistant, url_path: str) -> Dashboard
     return DashboardFacts(exists=True, storage_mode=True, config=await _saved_config(dashboard))
 
 
-async def async_admin_dashboard(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
+async def async_admin_dashboard(
+    hass: HomeAssistant, entry: ConfigEntry, look: str | None = None
+) -> dict[str, Any]:
     """The dashboard get_dashboard_yaml returns to an administrator, as storage would hold it."""
-    facts = await async_host_facts(hass, is_admin=True)
+    look = look or stored_dashboard_look(entry)
+    facts = await async_host_facts(hass, is_admin=True, look=look)
     return as_stored(build_dashboard(hass, entry, facts))
-
-
-def stored_dashboard_url_path(entry: ConfigEntry) -> str:
-    """The URL path of the dashboard kept current, or an empty string when there is none."""
-    return entry.options.get(CONF_STORED_DASHBOARD_URL_PATH) or ""
 
 
 def _refused(err: DashboardRefused) -> ServiceValidationError:
@@ -686,18 +690,8 @@ async def _back_up(hass: HomeAssistant, config: Mapping[str, Any] | None) -> str
     return await _write_config_file(hass, DASHBOARD_BACKUP_FILENAME, text)
 
 
-def _remember(hass: HomeAssistant, entry: ConfigEntry, url_path: str) -> None:
-    if stored_dashboard_url_path(entry) != url_path:
-        async_set_option(hass, entry, CONF_STORED_DASHBOARD_URL_PATH, url_path)
-
-
-def forget_stored_dashboard(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Stop keeping a dashboard current."""
-    async_set_option(hass, entry, CONF_STORED_DASHBOARD_URL_PATH, "")
-
-
 async def async_update_stored_dashboard(
-    hass: HomeAssistant, url_path: str | None
+    hass: HomeAssistant, url_path: str | None, look: str | None = None
 ) -> dict[str, Any]:
     """Write the generated dashboard into a storage dashboard, and keep that one current.
 
@@ -706,10 +700,11 @@ async def async_update_stored_dashboard(
     """
     entry = primary_entry(hass)
     target, facts = await _writable_target(hass, entry, url_path)
-    config = await async_admin_dashboard(hass, entry)
+    look = look or stored_dashboard_look(entry)
+    config = await async_admin_dashboard(hass, entry, look)
     backup = await _back_up(hass, facts.config)
     await _find_dashboard(hass, target).async_save(config)
-    _remember(hass, entry, target)
+    remember_stored_dashboard(hass, entry, target, look)
     async_delete_dashboard_out_of_date_issue(hass)
     _LOG.info("Wrote the GivEnergy dashboard to /%s", target)
     return {"url_path": target, "views": len(config["views"]), "backup_file": backup}
@@ -726,7 +721,8 @@ def _make_update_dashboard_handler(hass: HomeAssistant) -> _Handler:
                 translation_domain=DOMAIN,
                 translation_key="dashboard_update_needs_admin",
             )
-        return await async_update_stored_dashboard(hass, call.data.get("url_path"))
+        look = asked_look(call)
+        return await async_update_stored_dashboard(hass, call.data.get("url_path"), look)
 
     return handle
 

@@ -2,6 +2,22 @@
 
 What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP.md).
 
+## Unreleased
+
+**Added**
+
+- **A redesigned dashboard.** The five tabs are now drawn by a card that ships with the integration: a picture of your home with the live power, a replay of today, tab buttons with their own icons, and charts for the day, tonight, the bill and tomorrow. It needs no HACS card.
+- **A `look` field on `update_dashboard`.** `cards` is the new design and `classic` keeps the standard cards. The action remembers the choice. A strategy dashboard takes `look: classic` under `strategy:`.
+
+**Fixes**
+
+- On the new design, energy that went from the grid into the battery is no longer counted as running your home.
+
+**Upgrading**
+
+- A stored dashboard keeps its old layout until you submit the **out of date** repair, which writes the new design. To stay on the standard cards, run `update_dashboard` with `look: classic` instead of submitting it.
+- A strategy dashboard shows the new design after a reload of the page.
+
 ## v0.27.0
 
 This release moves a followed plan to the plan that took over when the tariff store says it has ended, lists the integration under Solar and batteries, and reads the tariff store without a worker thread. Nothing needs changing on upgrade.

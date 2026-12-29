@@ -935,6 +935,12 @@
         "bills": "Whole bills",
         "weeks": "Weeks"
       }
+    },
+    "dashboard_look": {
+      "options": {
+        "cards": "Card",
+        "classic": "Classic"
+      }
     }
   },
   "entity": {
@@ -1700,7 +1706,7 @@
         "step": {
           "confirm": {
             "title": "Update the GivEnergy dashboard",
-            "description": "The dashboard at /{url_path} no longer matches the dashboard the integration builds now. This happens after an upgrade, after a device is added or removed, or after the dashboard was edited.\n\nSelect **Submit** to replace the stored layout of /{url_path} with the current one. Your own edits to that dashboard are replaced too. Its current configuration is saved first to `{backup_file}` in the configuration folder.\n\nIgnore this repair to keep the dashboard as it is."
+            "description": "The dashboard at /{url_path} no longer matches the dashboard the integration builds now. This happens after an upgrade, after a device is added or removed, or after the dashboard was edited.\n\nSelect **Submit** to replace the stored layout of /{url_path} with the current one. Your own edits to that dashboard are replaced too. Its current configuration is saved first to `{backup_file}` in the configuration folder.\n\nThe current layout is the card this integration draws. To keep standard cards instead, run the update_dashboard action with `look: classic`.\n\nIgnore this repair to keep the dashboard as it is."
           }
         },
         "abort": {
@@ -1750,6 +1756,9 @@
     },
     "dashboard_recovery_mode": {
       "message": "Home Assistant is in recovery mode, so dashboards cannot be saved. Restart normally and try again."
+    },
+    "dashboard_unknown_look": {
+      "message": "The look must be `cards` or `classic`."
     }
   },
   "services": {
@@ -1829,6 +1838,10 @@
         "url_path": {
           "name": "Dashboard URL path",
           "description": "The part of the dashboard's address after the first slash, such as `dashboard-energy` for `/dashboard-energy`. Leave it empty to update the dashboard written last time."
+        },
+        "look": {
+          "name": "Look",
+          "description": "`cards` draws each tab with this integration's own card. `classic` uses standard Home Assistant cards. Leave it empty to keep the look written last time."
         }
       }
     }

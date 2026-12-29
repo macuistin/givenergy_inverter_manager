@@ -30,7 +30,7 @@ async def test_an_administrator_gets_the_whole_dashboard_as_yaml(
     response = await _run(hass, hass_admin_user)
 
     config = yaml.safe_load(response["yaml"])
-    assert config == await async_dashboard_for_websocket(hass, is_admin=True)
+    assert config == await async_dashboard_for_websocket(hass, is_admin=True, look="cards")
     assert response["views"] == len(config["views"])
     assert "settings" in _paths(config["views"])
 
@@ -40,7 +40,7 @@ async def test_someone_who_is_not_an_administrator_gets_no_settings_view(
 ):
     config = yaml.safe_load((await _run(hass, hass_read_only_user))["yaml"])
 
-    assert config == await async_dashboard_for_websocket(hass, is_admin=False)
+    assert config == await async_dashboard_for_websocket(hass, is_admin=False, look="cards")
     assert "settings" not in _paths(config["views"])
 
 

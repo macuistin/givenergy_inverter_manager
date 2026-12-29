@@ -15,7 +15,7 @@ The integration registers seven actions under `givenergy_inverter_manager`. Run 
 | [`year_on_year_summary`](#year_on_year_summary) | none | month against last year |
 | [`export_energy_data`](#export_energy_data) | none | file path and rows written |
 | [`get_dashboard_yaml`](#get_dashboard_yaml) | optional `write_file` | the dashboard as YAML text |
-| [`update_dashboard`](#update_dashboard) | optional `url_path` | the dashboard written and the backup file |
+| [`update_dashboard`](#update_dashboard) | optional `url_path` and `look` | the dashboard written and the backup file |
 
 ## suggest_appliance_run
 
@@ -166,6 +166,7 @@ response_variable: written
 ```
 
 - `url_path` is the part of the dashboard's address after the first slash. Leave it out to write the dashboard written last time.
+- `look` is `cards` (the card the integration draws) or `classic` (standard cards). Leave it out to keep the look written last time, which starts as `cards`. See [The two looks](dashboard.md#the-two-looks).
 - The dashboard is the one `get_dashboard_yaml` returns to an administrator, with the Settings view.
 - It replaces the dashboard's whole configuration, your own edits included. The configuration it replaces is saved first to `givenergy_dashboard_backup.yaml` in the configuration folder, replacing the previous backup. A new dashboard with nothing saved yet has nothing to back up.
 - Only a Home Assistant administrator can run it. A call with no user, such as an automation, is refused.

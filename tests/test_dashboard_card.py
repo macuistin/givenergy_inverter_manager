@@ -1,0 +1,172 @@
+"""
+Tests for the card the dashboard is drawn with: the views that hold it (dashboard/card_views.py),
+the files the integration serves (strategy.py), and the card's own JavaScript run under node.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from tests.dashboard_support import FULL_CONFIG, dashboard_dict
+from tests.helpers import PKG
+
+CARD_DIR = PKG / "frontend" / "card"
+TABS = ["power-flow", "today", "plan", "tomorrow", "bill"]
+
+
+def _tabs(dashboard: dict) -> list[dict]:
+    return [view for view in dashboard["views"] if view["path"] in TABS]
+
+
+def _sub_views(dashboard: dict) -> list[dict]:
+    return [view for view in dashboard["views"] if view["path"] not in TABS]
+
+
+class TestCardViews:
+    def test_each_tab_is_a_panel_holding_one_card(self):
+        tabs = _tabs(dashboard_dict(FULL_CONFIG, look="cards"))
+        assert [view["path"] for view in tabs] == TABS
+        for view in tabs:
+            assert view["type"] == "panel"
+            (card,) = view["cards"]
+            assert card["type"] == "custom:givenergy-manager-card"
+            assert card["page"] == view["path"]
+
+    def test_only_the_first_tab_is_in_the_bar_at_the_top(self):
+        tabs = _tabs(dashboard_dict(FULL_CONFIG, look="cards"))
+        assert "subview" not in tabs[0]
+        assert all(view["subview"] and view["back_path"] == "power-flow" for view in tabs[1:])
+
+    def test_the_card_names_the_entities_and_views_it_uses(self):
+        card = _tabs(dashboard_dict(FULL_CONFIG, look="cards"))[0]["cards"][0]
+        assert card["entities"]["solar_power"].startswith("sensor.")
+        assert card["paths"]["bill"] == "bill"
+        assert card["paths"]["settings"] == "settings"
+
+    def test_the_controls_stay_on_the_standard_sub_views(self):
+        classic = dashboard_dict(FULL_CONFIG)
+        cards = dashboard_dict(FULL_CONFIG, look="cards")
+        assert _sub_views(cards) == _sub_views(classic)
+
+    def test_classic_is_what_a_caller_that_names_no_look_gets(self):
+        assert all(view.get("type") != "panel" for view in dashboard_dict(FULL_CONFIG)["views"])
+
+
+def test_every_card_module_is_served_and_every_served_file_exists():
+    from custom_components.givenergy_inverter_manager import strategy
+
+    assert strategy.CARD_FILES == {path.name for path in CARD_DIR.glob("*.js")}
+
+
+def test_modules_import_only_each_other():
+    for path in CARD_DIR.glob("*.js"):
+        for target in re.findall(r'from "([^"]+)"', path.read_text(encoding="utf-8")):
+            assert (CARD_DIR / target).is_file(), f"{path.name} imports {target}"
+
+
+_HARNESS = """
+import { splitHour, headline, chargeProjection, carWord, esc, money, valueAt, hourlySplit } from "./data.js";
+globalThis.HTMLElement = class {};
+globalThis.customElements = { get: () => undefined, define: () => {} };
+const { needs } = await import("./card.js");
+const { rich } = await import("./pages.js");
+const state = (value, attributes = {}) => ({ state: value, attributes });
+const hass = (admin) => ({ user: { is_admin: admin }, states: {
+  "binary_sensor.dry": state("True", { test_instance: false }),
+  "sensor.repairs": state("2"),
+  "sensor.run": state("reached"),
+} });
+const entities = { dry_run_active: "binary_sensor.dry", active_repairs: "sensor.repairs", immersion_run_limit: "sensor.run" };
+const paths = { settings: "settings", immersion: "immersion" };
+const now = new Date(2026, 0, 10, 19, 0);
+const out = {
+  charging: splitHour({ house: 1, solar: 0, discharge: 0, imported: 4, toBattery: 3 }),
+  noCounter: splitHour({ house: 1, solar: 0, discharge: 0, imported: 4, toBattery: null }),
+  day: splitHour({ house: 2, solar: 1.5, discharge: 1, imported: 0, toBattery: null }),
+  headlines: [
+    headline({ solar: 3000, battery: 1000, grid: -500, home: 800 }),
+    headline({ solar: 0, battery: 2500, grid: 3000, home: 500 }),
+    headline({ solar: 0, battery: -700, grid: 10, home: 700 }),
+    headline({ solar: null, battery: null, grid: null, home: null }),
+  ],
+  plan: chargeProjection(now, 50, { start: "02:00", end: "05:00", target: 80, floor: 20 }).map(([t, v]) => [new Date(t).getHours(), v]),
+  noPlan: chargeProjection(now, 50, { start: null, end: null, target: null, floor: null }),
+  cars: [carWord("not_plugged_in"), carWord("off"), carWord("plugged_in"), carWord("disconnected"), carWord(null)],
+  escaped: esc("<img onerror=x>"),
+  money: [money("€", -0.5), money("£", null)],
+  value: [valueAt([[1, 5], [3, 7]], 2), valueAt([[1, 5]], 0)],
+  hours: hourlySplit({ "sensor.h": [{ start: now.getTime(), change: 0.5 }] }, { house: "sensor.h", solar: null, discharge: null, imported: null, toBattery: null }, now).length,
+  admin: needs(hass(true), entities, paths),
+  other: needs(hass(false), entities, paths),
+  rich: rich("**Total** of *this*\\n\\n<table></table>"),
+};
+console.log(JSON.stringify(out));
+"""
+
+
+@pytest.fixture(scope="module")
+def script(tmp_path_factory: pytest.TempPathFactory) -> dict:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node is not installed")
+    folder: Path = tmp_path_factory.mktemp("card")
+    shutil.copytree(CARD_DIR, folder, dirs_exist_ok=True)
+    (folder / "package.json").write_text('{"type": "module"}', encoding="utf-8")
+    (folder / "harness.mjs").write_text(_HARNESS, encoding="utf-8")
+    done = subprocess.run(  # noqa: S603
+        [node, "harness.mjs"], cwd=folder, capture_output=True, text=True, timeout=60, check=False
+    )
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout)
+
+
+class TestCardScript:
+    def test_energy_into_the_battery_is_not_counted_as_running_the_home(self, script):
+        assert script["charging"] == {"grid": 1, "battery": 0, "solar": 0, "charged": 3}
+        assert script["noCounter"] == script["charging"]
+
+    def test_the_sources_of_an_hour_never_add_to_more_than_the_home_used(self, script):
+        assert script["day"] == {"grid": 0, "battery": 1, "solar": 1, "charged": 0}
+
+    def test_the_headline_says_what_is_running_the_home(self, script):
+        assert script["headlines"] == [
+            "Solar is running your home",
+            "The grid is filling your battery",
+            "The battery is running your home",
+            "Waiting for the inverter",
+        ]
+
+    def test_the_planned_battery_line_runs_to_the_charge_window(self, script):
+        assert script["plan"] == [[19, 50], [2, 20], [5, 80]]
+        assert script["noPlan"] == []
+
+    def test_the_car_is_described_in_words(self, script):
+        assert script["cars"] == ["Unplugged", "Unplugged", "Plugged in", "Unplugged", None]
+
+    def test_text_from_home_assistant_is_escaped(self, script):
+        assert "<" not in script["escaped"]
+        assert script["money"] == ["-€0.50", "–"]
+        assert script["value"] == [5, None]
+        assert script["hours"] == 24
+
+    def test_an_administrator_sees_repairs_and_the_way_to_settings(self, script):
+        assert [n["title"] for n in script["admin"]] == [
+            "Dry run is on.",
+            "A repair is waiting.",
+            "The immersion stopped at its longest run.",
+        ]
+        assert script["admin"][0]["path"] == "settings"
+
+    def test_another_user_sees_no_repairs_and_no_settings(self, script):
+        titles = [n["title"] for n in script["other"]]
+        assert "A repair is waiting." not in titles
+        assert script["other"][0]["path"] is None
+
+    def test_markdown_bold_and_italics_are_drawn(self, script):
+        assert script["rich"] == "<p><b>Total</b> of <em>this</em></p><table></table>"

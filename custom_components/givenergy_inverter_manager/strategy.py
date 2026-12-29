@@ -41,7 +41,12 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN, INTEGRATION_VERSION
+from .const import (
+    DASHBOARD_LOOK_CLASSIC,
+    DASHBOARD_LOOKS,
+    DOMAIN,
+    INTEGRATION_VERSION,
+)
 from .dashboard import async_host_facts, build_dashboard
 from .logging import get_logger
 from .services import loaded_entries
@@ -57,6 +62,13 @@ WS_TYPE = f"{DOMAIN}/dashboard"
 STRATEGY_TYPE = "custom:givenergy-manager"
 STRATEGY_URL_PATH = f"/{DOMAIN}/givenergy-manager-strategy.js"
 STRATEGY_FILE = Path(__file__).parent / "frontend" / "givenergy-manager-strategy.js"
+# The card the dashboard is drawn with: plain modules that import each other by name, so they
+# are served under one folder. The strategy script loads the first.
+CARD_URL_PATH = f"/{DOMAIN}/card"
+CARD_DIR = STRATEGY_FILE.parent / "card"
+CARD_FILES = frozenset(
+    {"card.js", "charts.js", "data.js", "icons.js", "pages.js", "scene.js", "styles.js"}
+)
 _REGISTERED_KEY = f"{DOMAIN}_strategy_registered"
 _EXTRA_MODULE_URL_KEY = "frontend_extra_module_url"
 _LOVELACE_KEY = "lovelace"
@@ -64,7 +76,7 @@ RESOURCE_TYPE = "module"
 
 
 async def async_dashboard_for_websocket(
-    hass: HomeAssistant, *, is_admin: bool
+    hass: HomeAssistant, *, is_admin: bool, look: str = DASHBOARD_LOOK_CLASSIC
 ) -> dict[str, Any] | None:
     """Return the dashboard dict for the first loaded config entry, or None if none is loaded.
 
@@ -74,7 +86,7 @@ async def async_dashboard_for_websocket(
     entries = loaded_entries(hass)
     if not entries:
         return None
-    facts = await async_host_facts(hass, is_admin=is_admin)
+    facts = await async_host_facts(hass, is_admin=is_admin, look=look)
     return build_dashboard(hass, entries[0], facts)
 
 
@@ -101,16 +113,22 @@ def _register_websocket_command(hass: HomeAssistant) -> None:
     )
 
     # Home Assistant's newer releases name their own schema marker, and accept voluptuous's.
-    schema: dict[Any, Any] = {vol.Required("type"): WS_TYPE}
+    # A script of an earlier release sends no look, and keeps the standard cards it knows.
+    schema: dict[Any, Any] = {
+        vol.Required("type"): WS_TYPE,
+        vol.Optional("look", default=DASHBOARD_LOOK_CLASSIC): vol.In(DASHBOARD_LOOKS),
+    }
 
     @websocket_command(schema)
     @async_response
     async def ws_dashboard(
         hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
     ) -> None:
-        # The authenticated user decides who sees Settings. The schema accepts no other field,
-        # so there is nothing in the message a client could use to ask for it.
-        config = await async_dashboard_for_websocket(hass, is_admin=connection.user.is_admin)
+        # The authenticated user decides who sees Settings. The message can only choose the
+        # look, so there is nothing in it a client could use to ask for that view.
+        config = await async_dashboard_for_websocket(
+            hass, is_admin=connection.user.is_admin, look=msg["look"]
+        )
         if config is None:
             connection.send_error(
                 msg["id"], ERR_NOT_FOUND, "GivEnergy Inverter Manager is not set up"
@@ -193,17 +211,22 @@ async def async_remove_resource(hass: HomeAssistant) -> None:
         _LOG.warning("Could not remove the dashboard strategy script from the resources: %s", err)
 
 
-def _strategy_file_view() -> HomeAssistantView:
-    """The view that serves the script. It is built here so this module imports without one."""
-    from aiohttp import web  # noqa: PLC0415
+def _view_base() -> type[HomeAssistantView]:
+    """Home Assistant's view class, imported late so this module imports without a server."""
     try:
         from homeassistant.helpers.http import HomeAssistantView  # noqa: PLC0415
     except ImportError:  # releases before the view moved to helpers
         from homeassistant.components.http import (  # type: ignore[attr-defined, unused-ignore]  # noqa: PLC0415
             HomeAssistantView,
         )
+    return HomeAssistantView
 
-    class StrategyFileView(HomeAssistantView):
+
+def _strategy_file_view() -> HomeAssistantView:
+    """The view that serves the script. It is built here so this module imports without one."""
+    from aiohttp import web  # noqa: PLC0415
+
+    class StrategyFileView(_view_base()):  # type: ignore[misc]
         """The dashboard script. The browser asks the server whether its copy is current."""
 
         url = STRATEGY_URL_PATH
@@ -216,7 +239,28 @@ def _strategy_file_view() -> HomeAssistantView:
             # load. A long lifetime would keep a wrong copy for weeks.
             return web.FileResponse(STRATEGY_FILE, headers={"Cache-Control": "no-cache"})
 
-    return StrategyFileView()
+    view: HomeAssistantView = StrategyFileView()
+    return view
+
+
+def _card_file_view() -> HomeAssistantView:
+    """The view that serves the card's modules, and nothing else from the folder."""
+    from aiohttp import web  # noqa: PLC0415
+
+    class CardFileView(_view_base()):  # type: ignore[misc]
+        """One module of the dashboard card."""
+
+        url = f"{CARD_URL_PATH}/{{filename}}"
+        name = f"{DOMAIN}:card_file"
+        requires_auth = False
+
+        async def get(self, request: web.Request, filename: str) -> web.StreamResponse:
+            if filename not in CARD_FILES:
+                raise web.HTTPNotFound
+            return web.FileResponse(CARD_DIR / filename, headers={"Cache-Control": "no-cache"})
+
+    view: HomeAssistantView = CardFileView()
+    return view
 
 
 async def _serve_strategy_file(hass: HomeAssistant) -> None:
@@ -225,6 +269,7 @@ async def _serve_strategy_file(hass: HomeAssistant) -> None:
         return
     try:
         hass.http.register_view(_strategy_file_view())
+        hass.http.register_view(_card_file_view())
     except RuntimeError as err:
         _LOG.warning("Could not serve the dashboard strategy file: %s", err)
         return

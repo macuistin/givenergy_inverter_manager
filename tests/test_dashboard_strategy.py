@@ -45,7 +45,7 @@ class TestStrategyFile:
         # 5-second timeout, the wait for the command after a restart, a record of when the
         # script ran and the watch that defines the elements again in Home Assistant's new
         # registry. There is still no build step.
-        assert len(self._source().splitlines()) <= 160
+        assert len(self._source().splitlines()) <= 170
 
     def test_no_dependencies_or_build_chain(self):
         source = self._source()
@@ -196,7 +196,7 @@ class TestStrategyRunsUnderNode:
         }
 
     def test_generate_returns_what_the_websocket_command_returns(self, result):
-        assert result["calls"] == [{"type": _strategy().WS_TYPE}]
+        assert result["calls"] == [{"type": _strategy().WS_TYPE, "look": "cards"}]
         assert result["ok"] == {"views": [{"title": "x", "cards": []}]}
 
     def test_generate_shows_a_markdown_card_when_the_command_fails(self, result):
@@ -211,7 +211,7 @@ class TestStrategyRunsUnderNode:
         assert "not_found" not in result["unloadedText"]
 
     def test_generate_sends_no_field_but_the_type(self, result):
-        assert all(set(call) == {"type"} for call in result["calls"])
+        assert all(set(call) == {"type", "look"} for call in result["calls"])
 
     def test_it_suggests_a_title_and_an_icon_for_a_new_dashboard(self, result):
         assert result["suggestions"] == {"title": "GivEnergy", "icon": "mdi:solar-power-variant"}

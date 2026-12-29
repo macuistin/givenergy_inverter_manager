@@ -35,11 +35,10 @@ from .services import (
     DASHBOARD_BACKUP_FILENAME,
     async_admin_dashboard,
     async_dashboard_facts,
-    forget_stored_dashboard,
     loaded_entries,
     lovelace_is_loaded,
-    stored_dashboard_url_path,
 )
+from .stored_dashboard_options import forget_stored_dashboard, stored_dashboard_url_path
 
 _LOG = get_logger(__name__)
 

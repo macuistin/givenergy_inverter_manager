@@ -126,6 +126,7 @@ from ..const import (
     CONF_SKIP_CHARGE_SOC_THRESHOLD,
     CONF_SOLAR_POWER,
     CONF_STANDING_CHARGE,
+    CONF_STORED_DASHBOARD_LOOK,
     CONF_STORED_DASHBOARD_URL_PATH,
     CONF_SURPLUS_DIVERT_MIN_W,
     CONF_SURPLUS_DIVERT_SOC,
@@ -222,6 +223,7 @@ LIVE_KEYS: frozenset[str] = frozenset(
         CONF_DASHBOARD_URL_PATH,
         # Written by update_dashboard and read by the dashboard repair check. No cycle reads it.
         CONF_STORED_DASHBOARD_URL_PATH,
+        CONF_STORED_DASHBOARD_LOOK,
         # Tariff
         CONF_STANDING_CHARGE,
         CONF_PSO_LEVY,
