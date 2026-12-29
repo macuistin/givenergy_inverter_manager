@@ -49,10 +49,30 @@ class TestCardViews:
         assert card["paths"]["bill"] == "bill"
         assert card["paths"]["settings"] == "settings"
 
-    def test_the_controls_stay_on_the_standard_sub_views(self):
-        classic = dashboard_dict(FULL_CONFIG)
-        cards = dashboard_dict(FULL_CONFIG, look="cards")
-        assert _sub_views(cards) == _sub_views(classic)
+    def test_the_other_sub_views_stay_standard(self):
+        classic = _sub_views(dashboard_dict(FULL_CONFIG))
+        cards = _sub_views(dashboard_dict(FULL_CONFIG, look="cards"))
+        assert [v for v in cards if v["path"] != "settings"] == [
+            v for v in classic if v["path"] != "settings"
+        ]
+
+    def test_another_user_gets_no_settings_view_in_either_look(self):
+        for look in ("cards", "classic"):
+            views = dashboard_dict(FULL_CONFIG, look=look, is_admin=False)["views"]
+            assert "settings" not in [view["path"] for view in views]
+
+    def test_settings_is_drawn_by_the_card_and_still_only_for_administrators(self):
+        def settings(look):
+            views = dashboard_dict(FULL_CONFIG, look=look)["views"]
+            return next(view for view in views if view["path"] == "settings")
+
+        card_view, standard = settings("cards"), settings("classic")
+        assert card_view["visible"] == standard["visible"]
+        assert card_view["back_path"] == "power-flow"
+        (card,) = card_view["cards"]
+        assert card["page"] == "settings"
+        assert card["entities"]["dry_run"].startswith("switch.")
+        assert card["entities"]["cheap_rate_floor_soc"].startswith("number.")
 
     def test_classic_is_what_a_caller_that_names_no_look_gets(self):
         assert all(view.get("type") != "panel" for view in dashboard_dict(FULL_CONFIG)["views"])
@@ -74,6 +94,7 @@ _HARNESS = """
 import { splitHour, headline, chargeProjection, carWord, esc, money, valueAt, hourlySplit, playFrom, stamp } from "./data.js";
 globalThis.HTMLElement = class {};
 globalThis.customElements = { get: () => undefined, define: () => {} };
+const { settingsPage, stepped, shown, recentChanges } = await import("./settings.js");
 const { needs } = await import("./card.js");
 const { rich } = await import("./pages.js");
 const state = (value, attributes = {}) => ({ state: value, attributes });
@@ -106,6 +127,19 @@ const out = {
   other: needs(hass(false), entities, paths),
   stamp: stamp(now.getTime(), "en-GB"),
   playFrom: [playFrom(null, 1235, 1239), playFrom(1, 1235, 1239), playFrom(1, 600, 1239)],
+  stepped: [
+    stepped("80", { min: 20, max: 100, step: 5 }, 1),
+    stepped("100", { min: 20, max: 100, step: 5 }, 1),
+    stepped("0.35", { min: 0, max: 1, step: 0.05 }, -1),
+  ],
+  shown: [shown("80.0", { unit_of_measurement: "%" }), shown("55", { unit_of_measurement: "°C" }), shown("unknown", {})],
+  changes: recentChanges({ "number.a": [{ s: "1", lu: 10 }, { s: "2", lu: 20 }, { s: "2", lu: 30 }] }, [["a", "number.a"]]),
+  settings: settingsPage({
+    e: { dry_run: "switch.dry", auto_immersion: "switch.water", cheap_rate_floor_soc: "number.floor" },
+    hass: { states: { "switch.dry": state("off"), "number.floor": state("40", { min: 0, max: 80, step: 5, unit_of_measurement: "%" }) } },
+    pending: { "switch.dry": "on" },
+    cooldown: 5,
+  }),
   rich: rich("**Total** of *this*\\n\\n<table></table>"),
 };
 console.log(JSON.stringify(out));
@@ -169,6 +203,20 @@ class TestCardScript:
         titles = [n["title"] for n in script["other"]]
         assert "A repair is waiting." not in titles
         assert script["other"][0]["path"] is None
+
+    def test_a_number_steps_and_stays_in_its_range(self, script):
+        assert script["stepped"] == [85, 100, 0.3]
+        assert script["shown"] == ["80%", "55 °C", "–"]
+
+    def test_only_real_changes_are_listed(self, script):
+        assert script["changes"] == [{"key": "a", "value": "2", "at": 20000}]
+
+    def test_settings_shows_what_is_there_and_leaves_out_an_absent_device(self, script):
+        page = script["settings"]
+        assert "Cheap rate floor" in page and "40%" in page
+        # A press shows at once, before Home Assistant reports it.
+        assert 'aria-checked="true" aria-label="Dry run"' in page
+        assert "Hot water" not in page
 
     def test_the_replay_names_the_day_and_the_time(self, script):
         assert script["stamp"] == "Sat 10 Jan, 19:00"
