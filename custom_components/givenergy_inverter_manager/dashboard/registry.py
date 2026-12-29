@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from ..const import DOMAIN
+from ..const import DASHBOARD_LOOK_CLASSIC, DOMAIN
 
 if TYPE_CHECKING:
     from homeassistant.helpers import entity_registry as er
@@ -38,6 +38,8 @@ class HostFacts:
     # Whether the frontend draws a chart series in the colour the dashboard gives it, which
     # Home Assistant does from 2026.6. On an older release the colour is left out.
     series_colours: bool = False
+    # Which look the tabs take: the card this integration draws, or standard cards.
+    look: str = DASHBOARD_LOOK_CLASSIC
 
 
 class Registry:

@@ -336,6 +336,7 @@ def dashboard_dict(
     states: tuple[str, ...] = (),
     attributes: dict[str, dict] | None = None,
     series_colours: bool = False,
+    look: str = "classic",
 ) -> dict:
     """The generated dashboard as a dict, before it is serialised.
 
@@ -347,5 +348,5 @@ def dashboard_dict(
     config = FULL_CONFIG if config is None else config
     entry = fake_entry(config, ev_brand)
     registry = registry or FakeRegistry(enable_all=True, devices=devices_of(config, ev_brand))
-    facts = HostFacts(resources, admin_ids, is_admin, series_colours)
+    facts = HostFacts(resources, admin_ids, is_admin, series_colours, look)
     return build_dashboard(fake_states_hass(states, attributes=attributes), entry, facts, registry)

@@ -37,7 +37,17 @@ paths:
   names them, also when the list cannot be read (`hacs.py`): `power-flow-card-plus` (else an
   entities card), `apexcharts-card` (the immersion chart and Tomorrow's curve) and `card-mod`
   (styles the markdown tables through `ha-markdown $`, and chart titles). Test with and without
-  each. Never add a custom card that is on by default.
+  each. Never add a third-party card that is on by default.
+- The five tabs have two looks (`HostFacts.look`). `cards`, the default for `update_dashboard` and
+  the strategy script, is a panel view for each tab holding `custom:givenergy-manager-card`
+  (`dashboard/card_views.py`, `frontend/card/`). `classic` is the standard-card build, and it is
+  what a caller that names no look gets. Sub-views are the same in both. A change to what a tab
+  shows is made in both looks.
+- The card is plain ES modules with no build step. The strategy script loads `card.js`. A new
+  module goes in `CARD_FILES` (`strategy.py`). Everything from Home Assistant is escaped with
+  `esc`. The one exception is the tables the integration builds and escapes itself. It reads only
+  `hass`: states, history and statistics. Check a change in a browser at 390px and 1280px in both
+  themes. No test draws it.
 - The power flow battery node reads the **Battery Power** sensor with `invert_state: true`. Never
   the state of charge sensor, which would feed a percentage to the card as watts.
 - Sensors that reset at midnight are plotted with `statistics-graph`, not `history-graph`, which

@@ -80,6 +80,7 @@ from .conf import (
     CONF_SKIP_CHARGE_SOC_THRESHOLD,
     CONF_SOLAR_POWER,
     CONF_STANDING_CHARGE,
+    CONF_STORED_DASHBOARD_LOOK,
     CONF_STORED_DASHBOARD_URL_PATH,
     CONF_SURPLUS_DIVERT_MIN_W,
     CONF_SURPLUS_DIVERT_SOC,
@@ -250,6 +251,10 @@ SERVICE_EXPORT_ENERGY_DATA = "export_energy_data"
 SERVICE_GET_ROI_SUMMARY = "get_roi_summary"
 SERVICE_GET_DASHBOARD_YAML = "get_dashboard_yaml"
 SERVICE_UPDATE_DASHBOARD = "update_dashboard"
+# The two looks of the dashboard: the card this integration draws, and standard cards.
+DASHBOARD_LOOK_CARDS = "cards"
+DASHBOARD_LOOK_CLASSIC = "classic"
+DASHBOARD_LOOKS = (DASHBOARD_LOOK_CARDS, DASHBOARD_LOOK_CLASSIC)
 
 # ── Tariff ────────────────────────────────────────────────────────────────────
 # The only values a dated change carries. Standing charge, levy, VAT and discount are not dated:
@@ -456,6 +461,7 @@ __all__ = [
     "CONF_SKIP_CHARGE_SOC_THRESHOLD",
     "CONF_SOLAR_POWER",
     "CONF_STANDING_CHARGE",
+    "CONF_STORED_DASHBOARD_LOOK",
     "CONF_STORED_DASHBOARD_URL_PATH",
     "CONF_SURPLUS_DIVERT_MIN_W",
     "CONF_SURPLUS_DIVERT_SOC",
@@ -561,6 +567,9 @@ __all__ = [
     "SERVICE_GET_ROI_SUMMARY",
     "SERVICE_SUGGEST_APPLIANCE",
     "SERVICE_UPDATE_DASHBOARD",
+    "DASHBOARD_LOOKS",
+    "DASHBOARD_LOOK_CARDS",
+    "DASHBOARD_LOOK_CLASSIC",
     "SERVICE_YEAR_ON_YEAR",
     "SHADOW_PRICING_INTERVAL_SECONDS",
     "SOLAR_DAY_DEBOUNCE_MINUTES",

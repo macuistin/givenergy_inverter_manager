@@ -103,6 +103,7 @@ The strategy dashboard is built when the page opens. A reload of the page is eno
 - change the tariff, or schedule a rate change
 - enable or rename a sensor
 - install or remove a HACS card
+- change the look
 - add or remove an EV charger, an immersion switch or an immersion temperature sensor
 - promote or demote a Home Assistant user
 
@@ -170,9 +171,54 @@ The integration reads the Lovelace resource list (**Settings → Dashboards → 
 
 A card loaded some other way, for example by another integration, does not appear in the resource list. Add it as a resource, or the dashboard will use the built-in card. The curves on Tomorrow and Today also need a forecast that publishes a half-hourly forecast, such as Solcast's `detailedForecast` attribute.
 
+## The two looks
+
+The five tabs come in two looks:
+
+- **The card** (the default). Each tab is drawn by a card that ships with the integration. It needs no HACS card.
+- **Classic**. Each tab is built from the cards that come with Home Assistant, plus any HACS cards you have. [Layout](#layout) describes it.
+
+To choose, run `update_dashboard` with `look: classic` or `look: cards`. The integration remembers the choice. On the strategy dashboard, add `look: classic` under `strategy:`.
+
+Hot water, EV charger, Settings and Shadow tariffs are the same standard views in both looks. The card has a button to each.
+
+## The card
+
+The values in the screenshots are examples.
+
+![The Now tab: a picture of the home with the power between the grid, solar, the battery and the house, today's figures and a replay slider, five tab buttons, and cards for today, tonight, the bill and tomorrow.](images/dashboard-home-energy.png)
+
+![The Now tab on a phone, with the cards in one column.](images/dashboard-home-energy-mobile.png)
+
+At the top of every tab:
+
+- **The picture**: the live power between the grid, solar, the battery and the house, with the hot water and the car when you have them. The words beside it say what is running your home.
+- **The strip**: what you spent today, what this bill has saved and where it is heading.
+- **Replay**: drag the slider, or press play, to see the picture at any time today. Hot water and the car are left out of a replayed moment.
+- **Tab buttons**, and **Settings** for administrators.
+- **Banners**, only while they apply: dry run, a charge target conflict, unfinished setup, a waiting repair (administrators only), the alternative heating and the immersion's longest run.
+
+| Tab | What it holds |
+|---|---|
+| Now | Today hour by hour, tonight's plan, this bill, tomorrow, hot water and the EV charger |
+| Today | Each hour of the day by source, the day in figures, what it cost, solar predicted and produced, and the last 7 days of solar |
+| Tonight | The plan, the battery over the last day and on to the end of the charge, why the plan was chosen, the settings in force, battery health and the weather |
+| Tomorrow | Expected solar and cost, the cost table, solar through the day and the weather |
+| Bill | The bill so far and line by line, each day's cost, cost by use, the cheapest plans, your tariff, import and export, the last bill and day by day |
+
+![The Today tab.](images/dashboard-today.png)
+
+![The Tonight tab.](images/dashboard-tonight.png)
+
+![The Bill tab in the light theme.](images/dashboard-bill.png)
+
+In the hour by hour bars, energy that went from the grid into the battery is shown faded and is not counted as running your home. It comes from the **Grid to Battery Today** counter. Without that counter, import above what the house used in an hour is counted as going into the battery.
+
+The charts of daily and hourly figures read long-term statistics, so they fill in over the first hour and days. A tap on a bar shows its figure.
+
 ## Layout
 
-The values in the screenshots are from a working install and will differ on yours.
+This section describes the classic look.
 
 Every view is a Home Assistant **sections** view of at most three columns. The number of columns follows the screen: one on a phone, two on a tablet, three on a laptop or wider. A section that is two columns wide narrows to one on a phone, so everything stacks in one column there. The sections are placed densely, so a section that fits a gap left by a wider one moves up into it.
 
@@ -206,10 +252,6 @@ This hides the controls. It is not security. Home Assistant has no permissions f
 
 ### Home energy
 
-![Home energy on a laptop: the power flow with the day's figures and the Settings button above it, whether tonight charges, where the day's energy came from, and the Hot water and EV charger boxes.](images/dashboard-home-energy.png)
-
-![Home energy on a phone, with the sections stacked in one column.](images/dashboard-home-energy-mobile.png)
-
 - **Banners**, each shown only while it applies, across the top of the page in this order:
   - **Dry run is on**: the last skipped action and tonight's charge plan, so you can see what the integration would do next, and how to go live. An administrator turns off the Dry run switch in Settings. On a test instance, where a `.givenergy_test_instance` file forces dry run on, it says so and names the file to delete instead.
   - **Something else is setting your charge target**: while Charge Target Conflict reads `suspected`.
@@ -229,8 +271,6 @@ For the EV load, the dashboard uses the first of these entities that exists, els
 
 ### Today (tab)
 
-![Today view with a sentence on the day so far, a stacked chart of the last 24 hours, split bars of where the energy came from and what it cost, the day in figures, the solar of the last 7 days and the forecast.](images/dashboard-today.png)
-
 - **Today**: the day so far in one sentence: what solar made against the forecast, what the house used, how self-sufficient it was and what it cost. Under it, **Last 24 hours**: stacked bars of where each hour's energy came from: Solar, From battery (Battery Discharged Today) and From grid (Grid Import Today).
 - **Predicted and produced**: today's solar as the forecast expected it and as it came, on one chart. The forecast is a dashed line with the low and high estimates as thin lines either side, and the Solar Power sensor is an area in kW, averaged over each half hour, with a marker for now. It needs apexcharts-card and a forecast sensor named for tomorrow that has a matching sensor for today (Solcast's `..._forecast_tomorrow` and `..._forecast_today`). The time axis runs from an hour before the first half hour the forecast expects power to an hour after the last. The hours are set when the dashboard is built, because the card cannot size its own axis. As the days lengthen or shorten, run `update_dashboard` again, or press **Submit** on the out-of-date repair, to move them.
 - **Where it came from**: a split bar of today's energy from solar, the battery and the grid. Then **What it cost**: a split bar of the import cost by what used it, the house, the EV and the hot water (the last two only while that device exists). Then **In numbers**: Solar, Used, Imported and Exported. Then **Solar**: Home use from solar (the Solar Share sensor) and Solar kept at home (the Self Consumption sensor), each as a bar.
@@ -239,8 +279,6 @@ For the EV load, the dashboard uses the first of these entities that exists, els
 Planned on is blended toward the pessimistic estimate and scaled by the accuracy correction, so it can differ from the provider's figure. Judge the day against Forecast. Forecast and Reached read empty on a new install until the first midnight, because the provider forecast is remembered then.
 
 ### Tonight (tab)
-
-![Tonight view with whether tonight charges, the overnight outlook, the charge cost and the battery at sunrise, the battery over the last day and a half, the weather and the battery's health.](images/dashboard-tonight.png)
 
 - **Tonight**: whether tonight charges, as a heading, with the Tonight's charge plan line under it. These cards show from an hour before solar ends until the charge window closes. At other times one line from the Tonight's charge plan sensor takes their place, such as `Tonight's plan will be ready around 17:00`. Then the overnight outlook in bold and why: the Battery Overnight Confidence sensor's `explanation` when it has one, otherwise a sentence chosen by its level. Then Charge cost and Sunrise if no charge, and two bars: Battery now and At sunrise (with tonight's planned charge). **Why this plan** folds away the reason for the target. Below, a tile shows each thing that changes tonight's charge, only while it does: Fixed target with its Charge to value, Skip tonight, Dry run and the cheap rate floor. Administrators change them in Settings.
 - **Battery, last day and a half**: the state of charge as a line.

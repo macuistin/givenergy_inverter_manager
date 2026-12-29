@@ -108,8 +108,8 @@ async def _update(hass, user, **data) -> dict:
     )
 
 
-async def _generated(hass) -> dict:
-    return as_stored(await async_dashboard_for_websocket(hass, is_admin=True))
+async def _generated(hass, look: str = "cards") -> dict:
+    return as_stored(await async_dashboard_for_websocket(hass, is_admin=True, look=look))
 
 
 def _issue(hass):
@@ -177,6 +177,26 @@ async def test_with_no_url_path_the_remembered_dashboard_is_written(
 
     assert response["url_path"] == URL
     assert await _read(lovelace) == await _generated(hass)
+
+
+async def test_a_classic_look_is_written_and_remembered(hass, entry, lovelace, hass_admin_user):
+    await _create(lovelace)
+    await _update(hass, hass_admin_user, url_path=URL, look="classic")
+    await _save(lovelace, MINE)
+
+    await _update(hass, hass_admin_user)
+
+    assert await _read(lovelace) == await _generated(hass, "classic")
+
+
+async def test_an_unknown_look_is_refused(hass, entry, lovelace, hass_admin_user):
+    await _create(lovelace, config=MINE)
+
+    with pytest.raises(ServiceValidationError) as err:
+        await _update(hass, hass_admin_user, url_path=URL, look="shiny")
+
+    assert err.value.translation_key == "dashboard_unknown_look"
+    assert await _read(lovelace) == MINE
 
 
 async def test_someone_who_is_not_an_administrator_is_refused(

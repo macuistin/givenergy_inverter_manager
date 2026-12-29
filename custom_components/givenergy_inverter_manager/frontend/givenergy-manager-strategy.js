@@ -4,9 +4,11 @@
 //   strategy:
 //     type: custom:givenergy-manager
 // The server builds the dashboard and decides what the signed-in user may see. The message it
-// receives holds its type and nothing else, so the browser cannot ask for more.
+// receives holds its type and the look, so the browser cannot ask for more. Add `look: classic`
+// under `strategy:` for standard cards in place of the card this integration draws.
 const WS_TYPE = "givenergy_inverter_manager/dashboard";
 const NAME = "givenergy-manager";
+const CARD = "/givenergy_inverter_manager/card/card.js";
 const DOCS = "https://github.com/macuistin/givenergy_inverter_manager/blob/main/docs";
 
 // Filled in as the script runs. On a page that shows the timeout, type
@@ -38,6 +40,14 @@ const NOT_READY_CODES = ["unknown_command", "not_found"];
 const CHECK_AFTER_MS = [0, 1000, 3000, 6000, 12000];
 const MAX_REBUILDS = 2;
 const MAX_NODES = 60000;
+
+// The card the dashboard is drawn with. A stored dashboard needs it too, so it loads with this
+// script, in a browser only. A second ask gets the module the first one did.
+const loadCard = () =>
+  typeof document === "undefined"
+    ? null
+    : import(CARD).catch((err) => console.error("GivEnergy Inverter Manager: no card", err));
+loadCard();
 
 class GivEnergyManagerStrategy extends HTMLElement {
   static noEditor = true;
@@ -72,11 +82,13 @@ class GivEnergyManagerStrategy extends HTMLElement {
   static retryEveryMs = 2000;
   static retryForMs = 60000;
 
-  static async generate(_config, hass) {
+  static async generate(config, hass) {
+    const look = config?.look === "classic" ? "classic" : "cards";
+    if (look === "cards") await loadCard();
     const started = Date.now();
     for (;;) {
       try {
-        return await hass.callWS({ type: WS_TYPE });
+        return await hass.callWS({ type: WS_TYPE, look });
       } catch (err) {
         const notReadyYet = err && NOT_READY_CODES.includes(err.code);
         if (notReadyYet && Date.now() - started < this.retryForMs) {

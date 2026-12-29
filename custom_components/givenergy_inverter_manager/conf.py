@@ -58,6 +58,8 @@ CONF_DASHBOARD_URL_PATH = "dashboard_url_path"
 # current. It is a key of its own because CONF_DASHBOARD_URL_PATH names a strategy dashboard,
 # whose stored config is a pointer that must never be replaced.
 CONF_STORED_DASHBOARD_URL_PATH = "stored_dashboard_url_path"
+# The look update_dashboard last wrote into that dashboard. Absent means the default.
+CONF_STORED_DASHBOARD_LOOK = "stored_dashboard_look"
 
 # ── Solar forecast ────────────────────────────────────────────────────────────
 CONF_FORECAST_ENTITY = "forecast_entity"

@@ -38,6 +38,16 @@ async def test_websocket_command_returns_the_dashboard(hass, loaded_entry, hass_
     assert "settings" in sub_views
 
 
+async def test_websocket_command_draws_the_card_when_asked(hass, loaded_entry, hass_ws_client):
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": WS_TYPE, "look": "cards"})
+    response = await client.receive_json()
+
+    first = response["result"]["views"][0]
+    assert first["type"] == "panel"
+    assert first["cards"][0]["type"] == "custom:givenergy-manager-card"
+
+
 async def test_websocket_command_reports_when_the_entry_is_not_loaded(
     hass, loaded_entry, hass_ws_client
 ):
@@ -92,6 +102,12 @@ async def test_strategy_file_is_served_and_added_to_the_frontend(
     response = await client.get(STRATEGY_URL_PATH)
     assert response.status == 200
     assert await response.text() == STRATEGY_FILE.read_text(encoding="utf-8")
+
+    card = await client.get(f"/{DOMAIN}/card/card.js")
+    assert card.status == 200
+    assert "javascript" in card.headers["Content-Type"]
+    assert card.headers["Cache-Control"] == "no-cache"
+    assert (await client.get(f"/{DOMAIN}/card/package.json")).status == 404
 
     caplog.set_level(logging.WARNING)
     assert await hass.config_entries.async_reload(config_entry.entry_id)

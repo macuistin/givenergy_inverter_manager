@@ -12,6 +12,8 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
+from ..const import DASHBOARD_LOOK_CARDS, DASHBOARD_LOOK_CLASSIC
+from .card_views import card_tabs
 from .hacs import async_lovelace_resource_urls
 from .registry import HostFacts, async_admin_user_ids
 from .views import TAB_VIEWS, Builder
@@ -38,7 +40,9 @@ def build_dashboard(
     return _generate(hass, entry, facts, registry)
 
 
-async def async_host_facts(hass: HomeAssistant, *, is_admin: bool) -> HostFacts:
+async def async_host_facts(
+    hass: HomeAssistant, *, is_admin: bool, look: str = DASHBOARD_LOOK_CLASSIC
+) -> HostFacts:
     """Read the Lovelace resources, and the administrators when the viewer is one.
 
     A viewer who is not an administrator gets no administrator list, because the dashboard
@@ -47,7 +51,9 @@ async def async_host_facts(hass: HomeAssistant, *, is_admin: bool) -> HostFacts:
     """
     admin_ids = await async_admin_user_ids(hass) if is_admin else ()
     resources = await async_lovelace_resource_urls(hass)
-    return HostFacts(resources, admin_ids, is_admin, series_colours=_draws_series_colours())
+    return HostFacts(
+        resources, admin_ids, is_admin, series_colours=_draws_series_colours(), look=look
+    )
 
 
 def _draws_series_colours() -> bool:
@@ -74,5 +80,8 @@ def _generate(
     """
     builder = Builder(hass, entry, facts, registry)
     subviews = builder.build_subviews()
-    tabs = [spec.build(builder) for spec in TAB_VIEWS]
-    return {"views": [view for view in tabs + subviews if view["sections"]]}
+    if facts.look == DASHBOARD_LOOK_CARDS:
+        tabs = card_tabs(builder)
+    else:
+        tabs = [spec.build(builder) for spec in TAB_VIEWS]
+    return {"views": [view for view in tabs + subviews if view.get("sections", view.get("cards"))]}

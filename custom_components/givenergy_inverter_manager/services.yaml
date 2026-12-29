@@ -160,3 +160,12 @@ update_dashboard:
       example: dashboard-energy
       selector:
         text:
+    look:
+      required: false
+      example: classic
+      selector:
+        select:
+          translation_key: dashboard_look
+          options:
+            - cards
+            - classic
