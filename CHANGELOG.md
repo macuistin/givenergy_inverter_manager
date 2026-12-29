@@ -4,10 +4,18 @@ What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP
 
 ## Unreleased
 
+**Changed**
+
+- **A redesigned Settings page** on the new dashboard. It matches the other tabs, says what each setting does beside it, and lists what changed in the last day.
+
 **Fixes**
 
 - The replay on the new dashboard now shows the date and time it is at.
 - Pressing play after the replay has finished starts the day again from midnight.
+
+**Upgrading**
+
+- A stored dashboard keeps its old Settings page until you submit the **out of date** repair.
 
 ## v0.28.0
 

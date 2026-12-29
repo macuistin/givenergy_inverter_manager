@@ -32,6 +32,14 @@ h2{margin:0 0 12px;font-size:19px;font-weight:600}.lead{margin:0 0 12px;font-siz
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--dim);margin:4px 0 8px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
 .tip{position:fixed;z-index:10;pointer-events:none;background:#000e;color:#fff;border-radius:8px;padding:6px 10px;font-size:13px;max-width:260px}
 table{width:100%;border-collapse:collapse;font-size:14px}td{padding:6px 2px;border-bottom:1px solid var(--line)}img{max-width:100%}details summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+.settings{columns:2 340px;column-gap:14px}.settings section{break-inside:avoid;margin-bottom:14px}
+.set{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:56px;padding:8px 0;border-top:1px solid var(--line)}h2+.set{border-top:0}
+.set b{display:block;font-weight:600}.set span{display:block;font-size:13px;color:var(--dim)}
+.switch{flex:none;width:52px;height:32px;border-radius:16px;border:0;background:#8886;position:relative;cursor:pointer}.switch::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
+.switch[aria-checked="true"]{background:#2e9e5b}.switch[aria-checked="true"]::after{left:24px}
+.stepper{flex:none;display:flex;align-items:center;border:1px solid var(--line);border-radius:12px}.stepper button{width:44px;height:44px;border:0;background:none;color:var(--ink);font-size:22px;cursor:pointer}.stepper b{min-width:64px;text-align:center}
+.set input[type=time]{flex:none;min-height:44px;border:1px solid var(--line);border-radius:12px;background:none;color:var(--ink);font:600 15px inherit;font-family:inherit;padding:0 10px;color-scheme:light dark}
+:is(.switch,.stepper button,.set input):disabled{opacity:.4;cursor:default}
 @container (max-width:700px){.top{display:block}.pic{width:100%}.words{padding:18px 18px 0}.big{font-size:46px}.strip{padding:12px 18px}.grid{grid-template-columns:minmax(0,1fr)}section{padding:18px 16px}.ax{font-size:17px}.lb{font-size:19px}nav{gap:6px}nav button{font-size:12px;padding:0 2px}nav button.small{flex:1;min-width:0}.icon{width:28px;height:28px}table{font-size:13px}}
 @container (max-width:340px){nav{gap:4px}nav button{font-size:11px;padding:0}}
 `;

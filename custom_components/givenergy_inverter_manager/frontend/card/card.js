@@ -4,10 +4,16 @@ import { attr, carWord, clock, dayStart, changesByStart, esc, headline, hourlySp
 import { daylight, scene, sky } from "./scene.js";
 import { icon } from "./icons.js";
 import { PAGES } from "./pages.js";
+import { SETTING_KEYS, settingsPage, stepped } from "./settings.js";
 import { STYLES } from "./styles.js";
 
 const TABS = [["power-flow", "Now"], ["today", "Today"], ["plan", "Tonight"], ["tomorrow", "Tomorrow"], ["bill", "Bill"]];
 const RELOAD_MS = 300000;
+// The recorder writes a change a moment after the service call returns.
+const RECORDED_MS = 2000;
+const SETTINGS = "settings";
+// What the banners read, on a page that draws no figures.
+const BANNER_KEYS = ["dry_run_active", "charge_target_conflict", "setup_progress", "active_repairs", "immersion_run_limit"];
 // The width the styles change to one column at.
 const NARROW_PX = 700;
 const DAY_MS = 86400000;
@@ -53,6 +59,8 @@ export class GivEnergyManagerCard extends HTMLElement {
     this._config = config;
     this._replay = null;
     this._data = {};
+    this._pending = {};
+    this._error = "";
     this._signature = "";
   }
 
@@ -92,6 +100,7 @@ export class GivEnergyManagerCard extends HTMLElement {
 
   _ids() {
     const c = this._config;
+    if (c.page === SETTINGS) return [...SETTING_KEYS, ...BANNER_KEYS].map((key) => c.entities[key]).filter(Boolean);
     return [...Object.values(c.entities), c.forecast, c.today_forecast].filter(Boolean);
   }
 
@@ -108,8 +117,16 @@ export class GivEnergyManagerCard extends HTMLElement {
     return this._ask({ type: "recorder/statistics_during_period", start_time: since.toISOString(), statistic_ids: ids.filter(Boolean), period, types: ["change"] });
   }
 
+  async _loadChanges() {
+    const ids = SETTING_KEYS.map((key) => this._config.entities[key]).filter((id) => id && this._hass.states[id]);
+    const history = await this._ask({ type: "history/history_during_period", start_time: new Date(Date.now() - DAY_MS).toISOString(), entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false });
+    if (history) this._data.history = history;
+    this._render();
+  }
+
   async _load() {
     this._loaded = Date.now();
+    if (this._config.page === SETTINGS) return this._loadChanges();
     const e = this._config.entities;
     const now = new Date();
     const hourIds = { house: e.house_kwh_today, solar: e.solar_today, discharge: e.battery_discharge_kwh_today, imported: e.import_today, toBattery: e.grid_to_battery_today };
@@ -220,9 +237,43 @@ export class GivEnergyManagerCard extends HTMLElement {
     this._paintHero();
   }
 
+  _set(id, value) {
+    const [domain] = id.split(".");
+    if (domain === "switch") {
+      const next = value === "on" ? "off" : "on";
+      return this._call(id, domain, `turn_${next}`, {}, next);
+    }
+    if (domain === "time") return this._call(id, domain, "set_value", { time: `${value}:00` }, value);
+    return this._call(id, domain, "set_value", { value }, String(value));
+  }
+
+  // Shows the new value at once, so a second press steps on from it.
+  async _call(id, domain, service, data, expected) {
+    this._pending[id] = expected;
+    this._error = "";
+    this._render();
+    try {
+      await this._hass.callService(domain, service, { entity_id: id, ...data });
+    } catch (err) {
+      this._error = err?.message ?? String(err);
+    }
+    // A later press owns the value shown.
+    if (this._pending[id] !== expected) return;
+    delete this._pending[id];
+    this._render();
+    setTimeout(() => this._loadChanges(), RECORDED_MS);
+  }
+
+  _press(button) {
+    const id = button.dataset.set;
+    const state = this._hass.states[id];
+    const value = this._pending[id] ?? state.state;
+    return this._set(id, button.dataset.by ? stepped(value, state.attributes, Number(button.dataset.by)) : value);
+  }
+
   _view() {
     const c = this._config;
-    return { hass: this._hass, e: c.entities, symbol: c.symbol, paths: c.paths, forecast: c.forecast, todayForecast: c.today_forecast, tariff: c.tariff, now: new Date(), narrow: this._narrow, ...this._data };
+    return { hass: this._hass, e: c.entities, symbol: c.symbol, paths: c.paths, forecast: c.forecast, todayForecast: c.today_forecast, tariff: c.tariff, now: new Date(), narrow: this._narrow, pending: this._pending, error: this._error, cooldown: c.cooldown_minutes, ...this._data };
   }
 
   _nav() {
@@ -230,13 +281,13 @@ export class GivEnergyManagerCard extends HTMLElement {
     const tabs = TABS.filter(([key]) => paths[key])
       .map(([key, label]) => `<button data-go="${esc(paths[key])}" ${key === page ? 'aria-current="page"' : ""}>${icon(key)}<span>${label}</span></button>`)
       .join("");
-    const settings = this._hass.user?.is_admin && paths.settings ? `<button class="small" data-go="${esc(paths.settings)}">${icon("settings")}<span>Settings</span></button>` : "";
+    const settings = this._hass.user?.is_admin && paths.settings ? `<button class="small" data-go="${esc(paths.settings)}" ${page === SETTINGS ? 'aria-current="page"' : ""}>${icon("settings")}<span>Settings</span></button>` : "";
     return `<nav>${tabs}${settings}</nav>`;
   }
 
   _banners() {
     return needs(this._hass, this._config.entities, this._config.paths)
-      .map((n) => `<div class="need"><p><b>${esc(n.title)}</b> ${esc(n.body)}</p>${n.path ? `<button class="more" data-go="${esc(n.path)}">Open ›</button>` : ""}</div>`)
+      .map((n) => `<div class="need"><p><b>${esc(n.title)}</b> ${esc(n.body)}</p>${n.path && n.path !== this._config.page ? `<button class="more" data-go="${esc(n.path)}">Open ›</button>` : ""}</div>`)
       .join("");
   }
 
@@ -244,11 +295,21 @@ export class GivEnergyManagerCard extends HTMLElement {
     if (!this._hass || !this._config || this._timer) return;
     if (!this.shadowRoot) this._attach();
     const open = [...this.shadowRoot.querySelectorAll("details")].map((d) => d.open);
+    const focused = this.shadowRoot.activeElement?.dataset.key;
+    this.shadowRoot.querySelector("main").innerHTML = this._config.page === SETTINGS ? this._settingsBody() : this._pageBody();
+    this.shadowRoot.querySelectorAll("details").forEach((d, i) => (d.open = open[i] ?? false));
+    if (focused) this.shadowRoot.querySelector(`[data-key="${focused}"]`)?.focus();
+    this._paintHero();
+  }
+
+  _pageBody() {
     const hero = `<div class="hero"><div class="top"><div class="words"></div><div class="pic"></div></div><div class="strip">${this._strip()}</div></div>`;
     const page = PAGES[this._config.page] ?? PAGES["power-flow"];
-    this.shadowRoot.querySelector("main").innerHTML = `${hero}${this._nav()}${this._banners()}<div class="grid">${page(this._view())}</div>`;
-    this.shadowRoot.querySelectorAll("details").forEach((d, i) => (d.open = open[i] ?? false));
-    this._paintHero();
+    return `${hero}${this._nav()}${this._banners()}<div class="grid">${page(this._view())}</div>`;
+  }
+
+  _settingsBody() {
+    return `${this._nav()}${this._banners()}${settingsPage(this._view())}`;
   }
 
   _attach() {
@@ -268,6 +329,8 @@ export class GivEnergyManagerCard extends HTMLElement {
     window.addEventListener("scroll", () => (tip.hidden = true), true);
     root.addEventListener("click", (event) => {
       if (event.target.closest("[data-play]")) return this._togglePlay();
+      const set = event.target.closest("button[data-set]");
+      if (set) return this._press(set);
       const to = event.target.closest("[data-go]")?.dataset.go;
       if (to) this._go(to);
     });
@@ -277,7 +340,11 @@ export class GivEnergyManagerCard extends HTMLElement {
       this._stop();
       this._scrub(Number(event.target.value), Number(event.target.max));
     });
-    root.addEventListener("change", () => (this._dragging = false));
+    root.addEventListener("change", (event) => {
+      this._dragging = false;
+      const { set } = event.target.dataset;
+      if (set && event.target.value) this._set(set, event.target.value);
+    });
   }
 
   _go(path) {

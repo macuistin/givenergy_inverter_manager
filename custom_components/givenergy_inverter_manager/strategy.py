@@ -67,7 +67,16 @@ STRATEGY_FILE = Path(__file__).parent / "frontend" / "givenergy-manager-strategy
 CARD_URL_PATH = f"/{DOMAIN}/card"
 CARD_DIR = STRATEGY_FILE.parent / "card"
 CARD_FILES = frozenset(
-    {"card.js", "charts.js", "data.js", "icons.js", "pages.js", "scene.js", "styles.js"}
+    {
+        "card.js",
+        "charts.js",
+        "data.js",
+        "icons.js",
+        "pages.js",
+        "scene.js",
+        "settings.js",
+        "styles.js",
+    }
 )
 _REGISTERED_KEY = f"{DOMAIN}_strategy_registered"
 _EXTRA_MODULE_URL_KEY = "frontend_extra_module_url"

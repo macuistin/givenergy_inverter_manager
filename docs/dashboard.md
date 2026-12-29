@@ -180,7 +180,7 @@ The five tabs come in two looks:
 
 To choose, run `update_dashboard` with `look: classic` or `look: cards`. The integration remembers the choice. On the strategy dashboard, add `look: classic` under `strategy:`.
 
-Hot water, EV charger, Settings and Shadow tariffs are the same standard views in both looks. The card has a button to each.
+Hot water, EV charger and Shadow tariffs are the same standard views in both looks. Settings is drawn by the card in the card look. The card has a button to each.
 
 ## The card
 
@@ -211,6 +211,10 @@ At the top of every tab:
 ![The Tonight tab.](images/dashboard-tonight.png)
 
 ![The Bill tab in the light theme.](images/dashboard-bill.png)
+
+**Settings**, for administrators, has a switch, a stepper or a time field for everything that changes what the integration does, each with a line on what it does, and a list of what changed in the last day. A device you do not have is left out.
+
+![The Settings page: cards for tonight's charge, charge planning, hot water, the EV charger, system and the changes of the last day.](images/dashboard-settings.png)
 
 In the hour by hour bars, energy that went from the grid into the battery is shown faded and is not counted as running your home. It comes from the **Grid to Battery Today** counter. Without that counter, import above what the house used in an hour is counted as going into the battery.
 
@@ -335,8 +339,6 @@ The sections show only while a charger exists.
 - **Recent charges**: a table of the last charges, each with its energy, its cost and its cost per kWh, from the EV Session Cost sensor.
 
 ### Settings (sub-view, administrators only)
-
-![Settings view with the switches and numbers for tonight's charge, charge planning, hot water and the system, and the recent changes.](images/dashboard-settings.png)
 
 Each group ends with **What these do**, which folds away a line on each setting.
 
