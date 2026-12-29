@@ -2,7 +2,9 @@
 
 What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP.md).
 
-## Unreleased
+## v0.28.0
+
+This release redesigns the dashboard. A stored dashboard keeps its old layout until you submit the **out of date** repair, so nothing changes on screen until you choose it. Restart Home Assistant after the upgrade.
 
 **Added**
 
