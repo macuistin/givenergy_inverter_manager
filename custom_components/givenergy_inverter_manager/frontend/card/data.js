@@ -62,6 +62,21 @@ export const dayStart = (date) => {
 
 // What the car's pill says, from the car's plug or the charger's state. These arrive as words
 // or keys such as not_plugged_in.
+export const clock = (time) => new Date(time).toTimeString().slice(0, 5);
+
+// The day and time of a moment in the replay, such as "Sat 10 Jan, 19:00".
+export function stamp(time, language) {
+  // Home Assistant's plain "en" would put the month first.
+  const day = new Date(time).toLocaleDateString(language === "en" ? "en-GB" : language, { weekday: "short", day: "numeric", month: "short" });
+  return `${day}, ${clock(time)}`;
+}
+
+// The minute a press of play starts from: where the slider was left, or the start of the day
+// when the replay has finished or was never begun.
+export function playFrom(replay, minute, max) {
+  return replay === null || max - minute < 10 ? 0 : minute;
+}
+
 export function carWord(state) {
   if (!state) return null;
   return /not|dis|unplug|^off$/i.test(state) ? "Unplugged" : "Plugged in";

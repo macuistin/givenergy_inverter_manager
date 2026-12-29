@@ -3,6 +3,7 @@ export const STYLES = `
 main{max-width:1180px;margin:0 auto;padding:12px;container-type:inline-size;color:var(--ink);font-size:15px;line-height:1.4}
 .hero{border-radius:16px;overflow:hidden;color:#fff}
 .top{display:flex;align-items:flex-end}.words{padding:22px 26px;align-self:flex-start;flex:1;min-width:0}
+.when{font-size:14px;font-weight:600;opacity:.9;margin-bottom:2px}
 .words h1{font-size:18px;margin:0;font-weight:600}.big{font-size:58px;font-weight:700;line-height:1.15}.words p{margin:4px 0;font-weight:500}
 .pic{width:62%;max-width:680px}.pic svg{display:block;width:100%;overflow:visible}
 .flow{animation:flow 1s linear infinite}.flow.back{animation-direction:reverse}@keyframes flow{to{stroke-dashoffset:-18}}
