@@ -71,7 +71,7 @@ def test_modules_import_only_each_other():
 
 
 _HARNESS = """
-import { splitHour, headline, chargeProjection, carWord, esc, money, valueAt, hourlySplit } from "./data.js";
+import { splitHour, headline, chargeProjection, carWord, esc, money, valueAt, hourlySplit, playFrom, stamp } from "./data.js";
 globalThis.HTMLElement = class {};
 globalThis.customElements = { get: () => undefined, define: () => {} };
 const { needs } = await import("./card.js");
@@ -104,6 +104,8 @@ const out = {
   hours: hourlySplit({ "sensor.h": [{ start: now.getTime(), change: 0.5 }] }, { house: "sensor.h", solar: null, discharge: null, imported: null, toBattery: null }, now).length,
   admin: needs(hass(true), entities, paths),
   other: needs(hass(false), entities, paths),
+  stamp: stamp(now.getTime(), "en-GB"),
+  playFrom: [playFrom(null, 1235, 1239), playFrom(1, 1235, 1239), playFrom(1, 600, 1239)],
   rich: rich("**Total** of *this*\\n\\n<table></table>"),
 };
 console.log(JSON.stringify(out));
@@ -167,6 +169,12 @@ class TestCardScript:
         titles = [n["title"] for n in script["other"]]
         assert "A repair is waiting." not in titles
         assert script["other"][0]["path"] is None
+
+    def test_the_replay_names_the_day_and_the_time(self, script):
+        assert script["stamp"] == "Sat 10 Jan, 19:00"
+
+    def test_play_starts_the_day_again_once_the_replay_has_finished(self, script):
+        assert script["playFrom"] == [0, 0, 600]
 
     def test_markdown_bold_and_italics_are_drawn(self, script):
         assert script["rich"] == "<p><b>Total</b> of <em>this</em></p><table></table>"

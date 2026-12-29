@@ -1,6 +1,6 @@
 // The dashboard card: one for each page, drawn from the entities the dashboard names.
 // It reads states, history and statistics from `hass` and calls nothing else.
-import { attr, carWord, dayStart, changesByStart, esc, headline, hourlySplit, money, num, points, power, text, valueAt } from "./data.js";
+import { attr, carWord, clock, dayStart, changesByStart, esc, headline, hourlySplit, money, num, playFrom, points, power, stamp, text, valueAt } from "./data.js";
 import { daylight, scene, sky } from "./scene.js";
 import { icon } from "./icons.js";
 import { PAGES } from "./pages.js";
@@ -156,7 +156,8 @@ export class GivEnergyManagerCard extends HTMLElement {
     const big = live.home === null ? "" : `<div class="big">${esc(power(live.home))}</div>`;
     const soc = live.soc === null ? "" : `Battery ${Math.round(live.soc)}%. `;
     const title = this._replay !== null && live.home === null ? "Nothing was recorded then" : headline(live);
-    return `<h1>${esc(title)}</h1>${big}<p>${esc(soc + (this._replay === null ? note : ""))}</p>`;
+    const when = this._replay === null ? "Now" : stamp(this._replay, this._hass.locale?.language);
+    return `<div class="when">${esc(when)}</div><h1>${esc(title)}</h1>${big}<p>${esc(soc + (this._replay === null ? note : ""))}</p>`;
   }
 
   _strip() {
@@ -177,7 +178,7 @@ export class GivEnergyManagerCard extends HTMLElement {
   }
 
   _clock() {
-    return this._replay === null ? "Now" : new Date(this._replay).toTimeString().slice(0, 5);
+    return this._replay === null ? "Now" : clock(this._replay);
   }
 
   // Redraws only the picture and its words, so the slider keeps the finger on it.
@@ -204,7 +205,7 @@ export class GivEnergyManagerCard extends HTMLElement {
       return;
     }
     const slider = this.shadowRoot.querySelector("input[type=range]");
-    let minute = Number(slider.value) >= Number(slider.max) ? 0 : Number(slider.value);
+    let minute = playFrom(this._replay, Number(slider.value), Number(slider.max));
     this._timer = setInterval(() => {
       minute += 10;
       slider.value = String(minute);
