@@ -2,22 +2,18 @@
 
 What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP.md).
 
-## Unreleased
+## v0.27.0
 
-**Changed**
-
-- **The tariff store is read without a worker thread.** The setup screens, the daily tariff check and the plan ranking now use the tariff library's async client through Home Assistant's web session. Nothing changes in your setup. This is what lets the integration keep declaring the Platinum tier of the Home Assistant quality scale.
-
-## v0.27.0b1
-
-This pre-release moves a followed plan to the plan that took over when the tariff store says it has ended, and lists the integration under Solar and batteries. Nothing needs changing on upgrade.
+This release moves a followed plan to the plan that took over when the tariff store says it has ended, lists the integration under Solar and batteries, and reads the tariff store without a worker thread. Nothing needs changing on upgrade.
 
 **Added**
 
 - **Listed under Solar and batteries.** The integration now says which category it belongs to, so it is easier to find in the Home Assistant integration list and the Marketplace. Nothing changes in your setup.
 
 **Changed**
+
 - **A plan that ended moves to the plan that took over.** When the tariff store names the plan that replaces the one you follow, and updates are on, your saved rates become the new plan's from the day it starts. A notification says so and Undo puts the old plan back. With updates off, a repair offers the move. With no named successor, or it is sold in more than one area, nothing moves and the repair that says the store no longer lists your tariff is raised as before.
+- **The tariff store is read without a worker thread.** The setup screens, the daily tariff check and the plan ranking now use the tariff library's async client through Home Assistant's web session. Nothing changes in your setup. This is what lets the integration keep declaring the Platinum tier of the Home Assistant quality scale.
 
 ## v0.26.2
 
