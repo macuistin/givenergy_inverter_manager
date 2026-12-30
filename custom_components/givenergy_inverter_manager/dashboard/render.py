@@ -13,10 +13,10 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from ..const import DASHBOARD_LOOK_CARDS, DASHBOARD_LOOK_CLASSIC
-from .card_views import card_settings, card_tabs
+from .card_views import card_page, card_tabs
 from .hacs import async_lovelace_resource_urls
 from .registry import HostFacts, async_admin_user_ids
-from .views import SUB_SETTINGS, TAB_VIEWS, Builder
+from .views import SUB_EV, SUB_IMMERSION, SUB_SETTINGS, TAB_VIEWS, Builder
 
 if TYPE_CHECKING:
     from homeassistant.helpers import entity_registry as er
@@ -25,10 +25,13 @@ if TYPE_CHECKING:
 _SERIES_COLOURS_FROM = (2026, 6)
 
 
+_CARD_SUB_VIEWS = frozenset({SUB_SETTINGS, SUB_IMMERSION, SUB_EV})
+
+
 def _card_look(builder: Builder, view: dict[str, Any]) -> dict[str, Any]:
-    """The card draws Settings. An empty one stays empty, so another user is not sent it."""
-    if view["path"] == SUB_SETTINGS and view["sections"]:
-        return card_settings(builder, view)
+    """The card draws these sub-views. An empty one stays empty, so it is left out."""
+    if view["path"] in _CARD_SUB_VIEWS and view["sections"]:
+        return card_page(builder, view)
     return view
 
 

@@ -50,11 +50,21 @@ class TestCardViews:
         assert card["paths"]["settings"] == "settings"
 
     def test_the_other_sub_views_stay_standard(self):
-        classic = _sub_views(dashboard_dict(FULL_CONFIG))
-        cards = _sub_views(dashboard_dict(FULL_CONFIG, look="cards"))
-        assert [v for v in cards if v["path"] != "settings"] == [
-            v for v in classic if v["path"] != "settings"
-        ]
+        def standard(look):
+            drawn = {"settings", "immersion", "ev-charger"}
+            views = _sub_views(dashboard_dict(FULL_CONFIG, look=look))
+            return [view for view in views if view["path"] not in drawn]
+
+        assert standard("cards") == standard("classic")
+
+    @pytest.mark.parametrize("path", ["immersion", "ev-charger"])
+    def test_hot_water_and_the_charger_are_drawn_by_the_card(self, path):
+        views = dashboard_dict(FULL_CONFIG, look="cards")["views"]
+        view = next(view for view in views if view["path"] == path)
+
+        assert view["back_path"] == "power-flow"
+        (card,) = view["cards"]
+        assert card["page"] == path
 
     def test_another_user_gets_no_settings_view_in_either_look(self):
         for look in ("cards", "classic"):
@@ -95,6 +105,12 @@ import { splitHour, headline, chargeProjection, carWord, esc, money, valueAt, ho
 globalThis.HTMLElement = class {};
 globalThis.customElements = { get: () => undefined, define: () => {} };
 const { settingsPage, stepped, shown, recentChanges } = await import("./settings.js");
+const { waterWords, chargerWords, pipeTable, hotWaterPage, evPage } = await import("./devices.js");
+const car = {
+  e: { ev_charger_state: "sensor.ev", ev_charge_now: "switch.now", ev_pause: "switch.pause" },
+  now: new Date(2026, 0, 10, 19, 0), paths: {}, symbol: "€",
+};
+const charger = (word) => evPage({ ...car, hass: { states: { "sensor.ev": state(word), "switch.now": state("off"), "switch.pause": state("off") } } });
 const { needs } = await import("./card.js");
 const { rich } = await import("./pages.js");
 const state = (value, attributes = {}) => ({ state: value, attributes });
@@ -140,6 +156,19 @@ const out = {
     pending: { "switch.dry": "on" },
     cooldown: 5,
   }),
+  water: [
+    waterWords({ temperature: 56, target: 55, power: 0, reason: "Water already at 55" }),
+    waterWords({ temperature: 40, target: 55, power: 3000, reason: "Heating from solar." }),
+  ],
+  charger: [
+    chargerWords({ power: 7200, state: "Charging", source: "Solar", surplus: null }),
+    chargerWords({ power: 0, state: "Disconnected", source: null, surplus: "Available" }),
+  ],
+  table: pipeTable("| Start | Cost |\\n|---|---|\\n| <b> | €1 |"),
+  noCharges: pipeTable("No finished charges yet."),
+  plugged: charger("Waiting"),
+  unplugged: charger("Disconnected"),
+  noHeater: hotWaterPage({ e: {}, hass: { states: {} }, now: new Date(), paths: {}, symbol: "€" }),
   rich: rich("**Total** of *this*\\n\\n<table></table>"),
 };
 console.log(JSON.stringify(out));
@@ -217,6 +246,30 @@ class TestCardScript:
         # A press shows at once, before Home Assistant reports it.
         assert 'aria-checked="true" aria-label="Dry run"' in page
         assert "Hot water" not in page
+
+    def test_the_water_is_described_without_repeating_the_target(self, script):
+        assert script["water"] == [
+            "Water at 56.0 °C, at its target. Heater off.",
+            "Water at 40.0 °C. Heating now. Heating from solar.",
+        ]
+
+    def test_the_charger_is_described_in_words(self, script):
+        assert script["charger"][0] == "Charging at 7.2 kW from solar."
+        assert script["charger"][1].endswith("would go to the car once it is plugged in.")
+
+    def test_the_recent_charges_are_a_table_and_stay_escaped(self, script):
+        assert script["table"].count("<tr>") == 2
+        assert "&#60;b&#62;" in script["table"]
+        assert "<b> " not in script["table"]
+        assert "No finished charges yet." in script["noCharges"]
+
+    def test_charge_now_and_pause_show_only_with_a_car_plugged_in(self, script):
+        assert 'aria-label="Charge now"' in script["plugged"]
+        assert 'aria-label="Pause"' in script["plugged"]
+        assert "Charge now" not in script["unplugged"]
+
+    def test_a_home_with_no_heater_shows_no_hot_water_cards(self, script):
+        assert "<section" not in script["noHeater"]
 
     def test_the_replay_names_the_day_and_the_time(self, script):
         assert script["stamp"] == "Sat 10 Jan, 19:00"

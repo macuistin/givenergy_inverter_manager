@@ -95,6 +95,9 @@ function setting(view, [key, kind, name, help]) {
   return `<div class="set"><div><b>${esc(name)}</b>${words ? `<span>${esc(words)}</span>` : ""}</div>${control(kind, id, value, state.attributes, name)}</div>`;
 }
 
+// A switch with its words, for a page that offers one of these controls. Left out while absent.
+export const switchRow = (view, key, name, help) => setting(view, [key, SWITCH, name, help]);
+
 const clockOf = (time) => new Date(time).toTimeString().slice(0, 5);
 
 function changes(view) {

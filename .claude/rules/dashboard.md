@@ -41,14 +41,16 @@ paths:
 - The five tabs have two looks (`HostFacts.look`). `cards`, the default for `update_dashboard` and
   the strategy script, is a panel view for each tab holding `custom:givenergy-manager-card`
   (`dashboard/card_views.py`, `frontend/card/`). `classic` is the standard-card build, and it is
-  what a caller that names no look gets. The card also draws Settings. The other sub-views are the
-  same in both. A change to what a tab
+  what a caller that names no look gets. The card also draws the Settings, Hot water and EV charger
+  sub-views. Shadow tariffs is the same in both. A change to what a tab
   shows is made in both looks.
 - The card is plain ES modules with no build step. The strategy script loads `card.js`. A new
   module goes in `CARD_FILES` (`strategy.py`). Everything from Home Assistant is escaped with
   `esc`. The one exception is the tables the integration builds and escapes itself. It reads only
-  `hass`: states, history and statistics, and on Settings (`settings.js`) it calls the switch,
-  number and time services. A new setting goes there and in both looks. Check a change in a browser at 390px and 1280px in both
+  `hass`: states, history and statistics. On Settings (`settings.js`) it calls the switch, number
+  and time services, and on EV charger the two charge switches. A new setting goes on Settings in
+  both looks. The card also draws the Hot water and EV charger sub-views (`devices.js`), so a
+  change to either is made in both looks. Check a change in a browser at 390px and 1280px in both
   themes. No test draws it.
 - The power flow battery node reads the **Battery Power** sensor with `invert_state: true`. Never
   the state of charge sensor, which would feed a percentage to the card as watts.
