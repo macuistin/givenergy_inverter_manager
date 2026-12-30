@@ -2,7 +2,9 @@
 
 What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP.md).
 
-## Unreleased
+## v0.30.0
+
+This release redesigns the Hot water and EV charger pages on the new dashboard. A stored dashboard keeps its old pages until you submit the **out of date** repair. Restart Home Assistant after the upgrade.
 
 **Changed**
 
