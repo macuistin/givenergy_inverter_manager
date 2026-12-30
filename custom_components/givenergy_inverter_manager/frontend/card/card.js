@@ -4,6 +4,7 @@ import { attr, carWord, clock, dayStart, changesByStart, esc, headline, hourlySp
 import { daylight, scene, sky } from "./scene.js";
 import { icon } from "./icons.js";
 import { PAGES } from "./pages.js";
+import { DEVICE_PAGES, EV_CHARGER, HOT_WATER, evPage, hotWaterPage } from "./devices.js";
 import { SETTING_KEYS, settingsPage, stepped } from "./settings.js";
 import { STYLES } from "./styles.js";
 
@@ -17,6 +18,7 @@ const BANNER_KEYS = ["dry_run_active", "charge_target_conflict", "setup_progress
 // The width the styles change to one column at.
 const NARROW_PX = 700;
 const DAY_MS = 86400000;
+const DEVICE_BODIES = { [HOT_WATER]: hotWaterPage, [EV_CHARGER]: evPage };
 const LIVE = { solar: "solar_power", battery: "battery_power", grid: "grid_power", home: "house_load", soc: "battery_soc" };
 
 // What the home needs from its owner, each with the sub-view that answers it, if any.
@@ -101,6 +103,7 @@ export class GivEnergyManagerCard extends HTMLElement {
   _ids() {
     const c = this._config;
     if (c.page === SETTINGS) return [...SETTING_KEYS, ...BANNER_KEYS].map((key) => c.entities[key]).filter(Boolean);
+    if (DEVICE_PAGES[c.page]) return [...DEVICE_PAGES[c.page].keys, ...BANNER_KEYS].map((key) => c.entities[key]).filter(Boolean);
     return [...Object.values(c.entities), c.forecast, c.today_forecast].filter(Boolean);
   }
 
@@ -124,9 +127,26 @@ export class GivEnergyManagerCard extends HTMLElement {
     this._render();
   }
 
+  async _loadDevice() {
+    const e = this._config.entities;
+    const read = DEVICE_PAGES[this._config.page];
+    const present = (keys) => keys.map((key) => e[key]).filter((id) => id && this._hass.states[id]);
+    const now = new Date();
+    const dayIds = present(read.daily);
+    const historyIds = present(read.history);
+    const [daily, history] = await Promise.all([
+      dayIds.length ? this._statistics(dayIds, dayStart(now - 6 * DAY_MS), "day") : null,
+      historyIds.length ? this._ask({ type: "history/history_during_period", start_time: new Date(now - DAY_MS).toISOString(), entity_ids: historyIds, minimal_response: true, no_attributes: true, significant_changes_only: false }) : null,
+    ]);
+    if (daily) this._data.daily = { values: Object.fromEntries(dayIds.map((id) => [id, changesByStart(daily[id], dayStart)])) };
+    if (history) this._data.history = history;
+    this._render();
+  }
+
   async _load() {
     this._loaded = Date.now();
     if (this._config.page === SETTINGS) return this._loadChanges();
+    if (DEVICE_PAGES[this._config.page]) return this._loadDevice();
     const e = this._config.entities;
     const now = new Date();
     const hourIds = { house: e.house_kwh_today, solar: e.solar_today, discharge: e.battery_discharge_kwh_today, imported: e.import_today, toBattery: e.grid_to_battery_today };
@@ -261,7 +281,7 @@ export class GivEnergyManagerCard extends HTMLElement {
     if (this._pending[id] !== expected) return;
     delete this._pending[id];
     this._render();
-    setTimeout(() => this._loadChanges(), RECORDED_MS);
+    if (this._config.page === SETTINGS) setTimeout(() => this._loadChanges(), RECORDED_MS);
   }
 
   _press(button) {
@@ -296,10 +316,18 @@ export class GivEnergyManagerCard extends HTMLElement {
     if (!this.shadowRoot) this._attach();
     const open = [...this.shadowRoot.querySelectorAll("details")].map((d) => d.open);
     const focused = this.shadowRoot.activeElement?.dataset.key;
-    this.shadowRoot.querySelector("main").innerHTML = this._config.page === SETTINGS ? this._settingsBody() : this._pageBody();
+    this.shadowRoot.querySelector("main").innerHTML = this._body();
     this.shadowRoot.querySelectorAll("details").forEach((d, i) => (d.open = open[i] ?? false));
     if (focused) this.shadowRoot.querySelector(`[data-key="${focused}"]`)?.focus();
     this._paintHero();
+  }
+
+  _body() {
+    if (this._config.page === SETTINGS) return this._settingsBody();
+    const device = DEVICE_BODIES[this._config.page];
+    if (!device) return this._pageBody();
+    const error = this._error ? `<div class="need" role="alert"><p><b>That did not save.</b> ${esc(this._error)}</p></div>` : "";
+    return `${this._nav()}${this._banners()}${error}<div class="grid">${device(this._view())}</div>`;
   }
 
   _pageBody() {

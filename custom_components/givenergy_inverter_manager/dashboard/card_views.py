@@ -1,10 +1,11 @@
 """
 card_views.py - the dashboard drawn by the integration's own card.
 
-Each tab, and Settings, is a panel view holding one card (frontend/card/). The card config names
-the entities the card reads, taken from the entity registry, so a renamed entity is still found.
-An optional device that is absent is named by the ID it will get, and the card leaves it out until
-it has a state. The other sub-views are the standard ones, which the card links to.
+Each tab, and the Settings, Hot water and EV charger sub-views, is a panel view holding one card
+(frontend/card/). The card config names the entities the card reads, taken from the entity
+registry, so a renamed entity is still found. An optional device that is absent is named by the ID
+it will get, and the card leaves it out until it has a state. The Shadow tariffs sub-view is the
+standard one, which the card links to.
 """
 
 from __future__ import annotations
@@ -86,21 +87,44 @@ def _device_entities(builder: Builder) -> dict[str, str | None]:
                 "immersion_power",
                 "immersion_today",
                 "immersion_cost_today",
+                "immersion_savings_today",
                 "immersion_run_limit",
             ),
         ),
         (builder.water_sensor, ("immersion_water_temperature",)),
-        (builder.ev, ("ev_charger_state", "zappi_today", "zappi_cost_today")),
-        (builder.car, ("car_plug_status", "car_battery_level")),
+        (
+            builder.ev,
+            (
+                "ev_charger_state",
+                "ev_charging_source",
+                "ev_solar_surplus_available",
+                "ev_protection_reason",
+                "ev_session_energy",
+                "ev_session_cost",
+                "ev_charging_plan",
+                "ev_charging_window",
+                "zappi_today",
+                "zappi_cost_today",
+            ),
+        ),
+        (
+            builder.car,
+            ("car_plug_status", "car_battery_level", "car_charging_power", "car_at_home"),
+        ),
         (
             builder.alt_heat_advice,
-            ("water_heating_ready_by_trigger", "water_heating_low_water_trigger"),
+            (
+                "water_heating_cheapest_source",
+                "water_heating_ready_by_trigger",
+                "water_heating_low_water_trigger",
+            ),
         ),
     )
     found = {suffix: look_up(suffix) for look_up, suffixes in lookups for suffix in suffixes}
     found["immersion_divert_reason"] = builder.entity("immersion_divert_reason")
     found["inverter_temperature"] = builder.inverter_temp("inverter_temperature")
     found["ev_power"] = builder.ev_power()
+    found["immersion_lower_water_temperature"] = builder.lower_water_sensor()
     return found
 
 
@@ -212,7 +236,8 @@ def card_tabs(builder: Builder) -> list[dict[str, Any]]:
     return views
 
 
-def card_settings(builder: Builder, standard: dict[str, Any]) -> dict[str, Any]:
-    """The Settings sub-view drawn by the card. It keeps who may see the standard one."""
+def card_page(builder: Builder, standard: dict[str, Any]) -> dict[str, Any]:
+    """A sub-view drawn by the card. It keeps who may see the standard one."""
     view = {key: value for key, value in standard.items() if key in _KEPT_OF_A_VIEW}
-    return {**view, "type": "panel", "cards": [{**_card_config(builder), "page": SUB_SETTINGS}]}
+    card = {**_card_config(builder), "page": standard["path"]}
+    return {**view, "type": "panel", "cards": [card]}

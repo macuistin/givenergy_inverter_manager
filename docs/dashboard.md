@@ -180,7 +180,7 @@ The five tabs come in two looks:
 
 To choose, run `update_dashboard` with `look: classic` or `look: cards`. The integration remembers the choice. On the strategy dashboard, add `look: classic` under `strategy:`.
 
-Hot water, EV charger and Shadow tariffs are the same standard views in both looks. Settings is drawn by the card in the card look. The card has a button to each.
+Shadow tariffs is the same standard view in both looks. Settings, Hot water and EV charger are drawn by the card in the card look. The card has a button to each.
 
 ## The card
 
@@ -323,6 +323,8 @@ The figures read the shadow tariff sensors, so they follow each update with no r
 ### Hot water (sub-view)
 
 ![Hot water view with a sentence on the water, the heater's day in figures, the water temperature chart, the plan for the next ready time, the settings in force and the last 7 days of heating and its cost.](images/dashboard-hot-water.png)
+
+The list below is the classic look. The card look draws the same facts in its own design: the water in a sentence with the heater's figures, charts of the last 24 hours, the plan, the settings in force and the last 7 days. An absent device is left out. The same holds for the EV charger page, which also has the car in a card of its own.
 
 Each section shows only while the device it needs exists.
 
