@@ -19,7 +19,8 @@ from typing import Any
 
 from utility_tariffs_lib.tariff import TariffDefinition
 
-from .wizard_store import SOURCE_KIND, choose_tariff, pays_for_export
+from ..conf import CONF_TARIFF_PLAN
+from .wizard_store import SOURCE_KIND, StorePlan, choose_plan, pays_for_export
 
 PREVIOUS_KEY = "previous"
 NOT_LISTED = "the store no longer lists this tariff"
@@ -61,11 +62,12 @@ def ended(record: Mapping[str, Any] | None) -> UpdateDecision:
 
 def decide(
     record: Mapping[str, Any] | None,
-    definition: TariffDefinition,
+    plan: StorePlan,
     options: Mapping[str, Any],
     bill_start_day: int,
 ) -> UpdateDecision:
     """Compare the revision now in force with the one copied into *options*."""
+    definition = plan.definition
     if record is None or not follows_store(record):
         return CURRENT
     corrected = _is_correction(record, definition)
@@ -73,21 +75,22 @@ def decide(
         record.get("effective_from", "")
     ):
         return CURRENT
-    choice = choose_tariff(definition, bill_start_day, record.get("export_rate"))
+    choice = choose_plan(plan, bill_start_day, record.get("export_rate"))
     if not choice.usable:
         return UpdateDecision(Outcome.ATTENTION, reasons=choice.reasons)
-    new_record = _next_record(record, definition, options, choice.options)
+    written = _written(choice.options, options)
+    new_record = _next_record(record, definition, options, written)
     if not record.get("auto_update", True):
         return UpdateDecision(Outcome.OFFER, record=new_record, corrected=corrected)
     return UpdateDecision(
-        Outcome.APPLY, options=choice.options, record=new_record, corrected=corrected
+        Outcome.APPLY, options=written, record=new_record, corrected=corrected
     )
 
 
 def moved(  # noqa: PLR0913
     record: Mapping[str, Any],
     picked: Mapping[str, str],
-    definition: TariffDefinition,
+    plan: StorePlan,
     options: Mapping[str, Any],
     bill_start_day: int,
 ) -> UpdateDecision:
@@ -97,12 +100,14 @@ def moved(  # noqa: PLR0913
     become the new plan's whole, as for a new revision, and Undo puts the ended plan back. With
     updates off the move is offered.
     """
-    choice = choose_tariff(definition, bill_start_day, record.get("export_rate"))
+    definition = plan.definition
+    choice = choose_plan(plan, bill_start_day, record.get("export_rate"))
     if not choice.usable:
         return UpdateDecision(Outcome.ATTENTION, reasons=choice.reasons)
+    written = _written(choice.options, options)
     label = f"{record.get('provider_name', '')} {record.get('name', '')}".strip()
     new_record = {
-        **_next_record(record, definition, options, choice.options),
+        **_next_record(record, definition, options, written),
         "provider": picked["provider"],
         "tariff": picked["tariff"],
         "area": picked["area"],
@@ -110,8 +115,15 @@ def moved(  # noqa: PLR0913
     if not record.get("auto_update", True):
         return UpdateDecision(Outcome.OFFER, record=new_record, replaced=label)
     return UpdateDecision(
-        Outcome.APPLY, options=choice.options, record=new_record, replaced=label
+        Outcome.APPLY, options=written, record=new_record, replaced=label
     )
+
+
+def _written(new: Mapping[str, Any], old: Mapping[str, Any]) -> dict[str, Any]:
+    """The options an update writes. A plan kept before is dropped when the new one needs none."""
+    if old.get(CONF_TARIFF_PLAN) and not new.get(CONF_TARIFF_PLAN):
+        return {**new, CONF_TARIFF_PLAN: None}
+    return dict(new)
 
 
 def _is_correction(record: Mapping[str, Any], definition: TariffDefinition) -> bool:
@@ -136,6 +148,8 @@ def _next_record(
 ) -> dict[str, Any]:
     """The record for the new revision, holding what Undo needs to put the old one back."""
     previous = {key: options[key] for key in new_options if key in options}
+    if CONF_TARIFF_PLAN in new_options:
+        previous[CONF_TARIFF_PLAN] = options.get(CONF_TARIFF_PLAN)  # Undo drops the new one
     old = {k: v for k, v in record.items() if k != PREVIOUS_KEY}
     kept = {k: v for k, v in old.items() if k != "export_rate" or not pays_for_export(definition)}
     return {

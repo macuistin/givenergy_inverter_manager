@@ -2,6 +2,20 @@
 
 What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP.md).
 
+## Unreleased
+
+**Added**
+
+- More plans can be chosen from the list. A plan with weekend or seasonal rates, or with a charge
+  or tax the settings have no field for, is kept whole and priced day by day, with everything
+  included in the price.
+
+**Upgrading**
+
+- Nothing changes for a tariff already saved. To use such a plan, choose it under **Configure**,
+  then **Tariff**, then **Tariff source**. An older version of the integration that you go back to
+  keeps the rates of the day you chose the plan.
+
 ## v0.30.0
 
 This release redesigns the Hot water and EV charger pages on the new dashboard. A stored dashboard keeps its old pages until you submit the **out of date** repair. Restart Home Assistant after the upgrade.
