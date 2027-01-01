@@ -107,6 +107,34 @@ class TariffStoreAccess:
     async def async_tariffs(self, country: str, provider: str, on: date) -> dict[str, str]:
         return await self._run(lambda: self._store.tariffs(country, provider, on=on))
 
+    async def async_limits(
+        self, country: str, provider: str, tariff: str
+    ) -> tuple[tuple[str, ...], str | None]:
+        """(regions a plan is sold in, the part of a bill it prices). Both empty when it is sold
+        everywhere and prices a whole bill, or when the store no longer lists it."""
+        block = await self._run(lambda: self._store.country(country))
+        entry = block["providers"].get(provider, {}).get("tariffs", {}).get(tariff, {})
+        return tuple(entry.get("regions", ())), entry.get("component")
+
+    async def async_comparable(
+        self, country: str, provider: str, on: date, regions: tuple[str, ...]
+    ) -> dict[str, str]:
+        """The plans in force that price a whole bill, take new customers and are sold in one of
+        `regions`. No regions means any region."""
+
+        async def read() -> dict[str, str]:
+            found: dict[str, str] = {}
+            for region in regions or (None,):
+                found |= await self._store.tariffs(
+                    country, provider, on=on, region=region, open_to_new=True
+                )
+            for part in ("network", "supply"):
+                for tariff in await self._store.tariffs(country, provider, on=on, component=part):
+                    found.pop(tariff, None)
+            return found
+
+        return await self._run(read)
+
     async def async_areas(
         self, country: str, provider: str, tariff: str, on: date
     ) -> dict[str, str]:

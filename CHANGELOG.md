@@ -10,6 +10,13 @@ What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP
   or tax the settings have no field for, is kept whole and priced day by day, with everything
   included in the price.
 
+**Fixes**
+
+- **Find a cheaper plan** and the daily **Tariff Rank** no longer rank plans you could not switch
+  to: plans that price only the network or only the supply, plans closed to new customers, and,
+  when your tariff came from the list, plans sold only in another region. Where no plan is left to
+  compare, the search says so and Tariff Rank reads unknown.
+
 **Upgrading**
 
 - Nothing changes for a tariff already saved. To use such a plan, choose it under **Configure**,

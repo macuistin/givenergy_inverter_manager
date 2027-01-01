@@ -51,6 +51,10 @@ def _number(low: float, high: float, step: float, unit: str | None = None) -> An
     return selector.NumberSelector(cast("selector.NumberSelectorConfig", config))
 
 
+class NothingToCompareError(Exception):
+    """The list holds no plan that can be set against the current one."""
+
+
 def ranking_text(result: SearchResult, symbol: str) -> str:
     """The best plans as a numbered list, the current plan marked, as the bill over the window."""
     rows = []
@@ -95,6 +99,8 @@ class ShadowSearchSteps:
         if user_input is not None:
             try:
                 return await self._run_search(user_input)
+            except NothingToCompareError:
+                errors["base"] = "search_nothing"
             except ValueError:
                 errors["base"] = "search_window"
             except READ_ERRORS as err:
@@ -131,6 +137,8 @@ class ShadowSearchSteps:
         if history is None or not country:
             raise ValueError("no history")
         found = await gather(TariffStoreAccess(self.hass), str(country), through, source)
+        if found.withheld:
+            raise NothingToCompareError
         rate = Decimal(str(user_input["export_rate"]))
         current = Candidate(
             CURRENT, "Your plan", config_definition(config, str(dt_util.get_default_time_zone()))
@@ -189,7 +197,9 @@ class ShadowSearchSteps:
                 "ranking": ranking_text(result, symbol),
                 "window": f"{result.first_day:%d %b %Y} to {result.last_day:%d %b %Y}",
                 "recorded": f"{result.days_recorded} of {result.days} days",
-                "left_out": str(found.other_area + found.unreadable + result.skipped),
+                "left_out": str(
+                    found.other_area + found.not_offered + found.unreadable + result.skipped
+                ),
             },
         )
 

@@ -21,7 +21,7 @@ from custom_components.givenergy_inverter_manager.tariff_store import (
     _reader,
 )
 from tests.support.building import build_store
-from tests.support.store_fixtures import tariff, write_store
+from tests.support.store_fixtures import country, tariff, write_store
 
 DAY = date(2026, 11, 12)
 
@@ -218,3 +218,22 @@ async def test_the_store_names_the_plan_that_took_over_and_the_day_the_old_one_e
     assert await access.async_replaced_by("IE", "p", "next") is None
     assert await access.async_last_day("IE", "p", "plan") == date(2026, 6, 1)
     assert await access.async_last_day("IE", "p", "next") is None
+
+
+async def test_only_whole_bill_plans_open_to_me_are_comparable(tmp_path: Path) -> None:
+    folder = write_store(tmp_path, {
+        "p/whole/1.json": tariff(),
+        "p/grid/1.json": tariff(component="network"),
+        "p/energy/1.json": tariff(component="supply"),
+        "p/closed/1.json": tariff(closed_to_new=True),
+        "p/north/1.json": tariff(regions=["IE-D"]),
+        "p/south/1.json": tariff(regions=["IE-CO"]),
+    }, block={**country(), "regions": {"IE-D": {"name": "Dublin"}, "IE-CO": {"name": "Cork"}}})
+    build_store(folder)
+    access = _access(folder, tmp_path / "cache")
+    assert len(await access.async_tariffs("IE", "p", DAY)) == 6
+    assert sorted(await access.async_comparable("IE", "p", DAY, ())) == ["north", "south", "whole"]
+    assert sorted(await access.async_comparable("IE", "p", DAY, ("IE-D",))) == ["north", "whole"]
+    assert await access.async_limits("IE", "p", "north") == (("IE-D",), None)
+    assert await access.async_limits("IE", "p", "grid") == ((), "network")
+    assert await access.async_limits("IE", "gone", "plan") == ((), None)
