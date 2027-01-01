@@ -132,6 +132,7 @@ from ..const import (
     CONF_SURPLUS_DIVERT_SOC,
     CONF_TARGET_SOC_ENTITY,
     CONF_TARIFF_CHANGES,
+    CONF_TARIFF_PLAN,
     CONF_TARIFF_REVIEWED_ON,
     CONF_TARIFF_SOURCE,
     CONF_VAT_INCLUDED,
@@ -201,7 +202,14 @@ IMMERSION_TEMP_KEYS: frozenset[str] = frozenset(
 
 # Keys that move the cheapest-rate start, which the charge-target write trigger is built from.
 TARIFF_TRIGGER_KEYS: frozenset[str] = frozenset(
-    {CONF_BASE_RATE, CONF_BASE_RATE_NAME, CONF_RATE_PERIODS, CONF_EXPORT_RATE, CONF_TARIFF_CHANGES}
+    {
+        CONF_BASE_RATE,
+        CONF_BASE_RATE_NAME,
+        CONF_RATE_PERIODS,
+        CONF_EXPORT_RATE,
+        CONF_TARIFF_CHANGES,
+        CONF_TARIFF_PLAN,
+    }
 )
 
 LIVE_KEYS: frozenset[str] = frozenset(
@@ -229,6 +237,7 @@ LIVE_KEYS: frozenset[str] = frozenset(
         CONF_PSO_LEVY,
         CONF_VAT_RATE,
         CONF_TARIFF_SOURCE,
+        CONF_TARIFF_PLAN,
         CONF_VAT_INCLUDED,
         CONF_DISCOUNT_RATE,
         CONF_BILL_START_DAY,

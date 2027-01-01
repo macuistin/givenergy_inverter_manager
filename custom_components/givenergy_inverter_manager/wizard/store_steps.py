@@ -27,6 +27,8 @@ from utility_tariffs_lib.tariffstore import StoreError
 from ..const import CONF_BILL_START_DAY, CONF_EXPORT_RATE
 from ..core.wizard_store import (
     StoreChoice,
+    StorePlan,
+    choose_plan,
     choose_tariff,
     country_choices,
     default_country,
@@ -54,7 +56,7 @@ class StoreSteps:
     def _init_store(self) -> None:
         self._picked: dict[str, str] = {}
         self._access: TariffStoreAccess | None = None
-        self._definition: TariffDefinition | None = None
+        self._plan: StorePlan | None = None
         self._choice = StoreChoice()
 
     def _store(self) -> TariffStoreAccess:
@@ -188,14 +190,22 @@ class StoreSteps:
 
     async def _load_choice(self) -> None:
         picked = self._picked
-        self._definition = await self._store().async_definition(
+        self._plan = await self._store().async_plan(
             picked["country"],
             picked["provider"],
             picked["tariff"],
             dt_util.now().date(),
             area=picked["area"],
         )
-        self._choice = choose_tariff(self._definition, self._bill_day_default())
+        self._choice = self._choose(self._bill_day_default())
+
+    def _choose(self, bill_day: int, export_rate: float | None = None) -> StoreChoice:
+        """A shadow tariff holds one set of rates, so only the active one may keep a whole plan."""
+        plan = self._plan
+        assert plan is not None  # noqa: S101 - set by _load_choice
+        if self._asks_bill_day():
+            return choose_plan(plan, bill_day, export_rate)
+        return choose_tariff(plan.definition, bill_day, export_rate)
 
     async def async_step_store_review(self, user_input: dict[str, Any] | None = None) -> Any:
         """The rates as a bill reads them. Submitting copies them into the tariff options."""
@@ -204,8 +214,8 @@ class StoreSteps:
                 await self._load_choice()
         except STORE_ERRORS as err:
             return self._store_failed(err)
-        definition = self._definition
-        assert definition is not None  # noqa: S101 - set by _load_choice before a form is shown
+        assert self._plan is not None  # noqa: S101 - set by _load_choice before a form is shown
+        definition = self._plan.definition
         if user_input is not None:
             return await self._store_chosen(definition, user_input)
         text = review_text(definition, self._choice)
@@ -233,6 +243,6 @@ class StoreSteps:
         """Save the plan with the bill start day, and the export rate typed for a plan with none."""
         export_rate = entered.get(CONF_EXPORT_RATE)
         bill_day = int(entered.get(CONF_BILL_START_DAY, self._bill_day_default()))
-        choice = choose_tariff(definition, bill_day, export_rate)
+        choice = self._choose(bill_day, export_rate)
         record = source_record(self._picked, definition, export_rate)
         return await self._store_finished(source_options(record, choice))

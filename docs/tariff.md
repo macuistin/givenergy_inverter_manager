@@ -33,7 +33,15 @@ Setup can fill in the tariff for you. On the tariff page, choose **Choose from t
 
 The prices come from an open, published list. Only the file requests for the list are sent, and nothing about your install goes with them. The list is kept on your Home Assistant after it is read, so a plan you chose stays readable without a network. Each time you open the list, the index is read again, and only what changed is downloaded, so a newly published plan is offered straight away. The host that serves the files can take a few minutes to show a new file. If the store cannot be reached, the saved copy is used.
 
-Choosing from the list copies the prices into the same settings you can type in, so the planner, the sensors and Configure work as before. The copy is checked: it must price a set of test bills to the smallest currency unit the same as the published plan. A plan that fails the check, or that the settings cannot hold, is not used. The screen says why and offers **Enter it myself**.
+Choosing from the list copies the prices into the same settings you can type in, so the planner, the sensors and Configure work as before. The copy is checked: it must price a set of test bills to the smallest currency unit the same as the published plan. A plan that fails the check is priced day by day, as below, when that is possible.
+
+### Plans priced day by day
+
+Some plans do not fit one set of settings, such as a plan with weekend or seasonal rates, or with a levy or tax worked out in its own way. Such a plan is kept whole in the `tariff_plan` option. Each day the integration works out that day's rates from it, with every tax, levy and discount already in the price, and the planner and sensors use them. The screens show the prices for today, a VAT of 0 and one daily standing charge that holds the other charges. A bill can differ from the supplier's by the rounding.
+
+Editing a rate or a bill figure by hand ends this: the integration starts from today's prices and no longer changes them by day. Comparisons with other tariffs price all of your past use at today's rates, so read them with care for such a plan. Shadow tariffs cannot be priced this way yet.
+
+A plan is still not used when its price depends on how much you have used, follows a market price, charges for the power you draw, has public holiday or event rates, pays a different export price by time of day, or has more than five timed rates in a day. The screen says why and offers **Enter it myself**.
 
 ### Export price
 
@@ -49,7 +57,7 @@ When a plan's published prices already include VAT, they are saved as published 
 
 A tariff that follows the list is read again every day at 00:05 and once when the integration starts. When the supplier's newer prices are in force, they replace the saved rates, standing charge, levy, VAT and discount as one set, and a notification says so. They never apply part way through a day or a bill period, so the day that just ended is still priced with the old prices. The old rates are kept in the `tariff_source` option.
 
-If the list cannot be read, nothing changes and nothing is reported: the saved rates keep working. If the list no longer holds the plan, or its newest prices use a rule the saved rates cannot hold, the repair **Your tariff needs attention** appears and the saved rates stay as they are. A tariff you edited by hand is never changed.
+If the list cannot be read, nothing changes and nothing is reported: the saved rates keep working. If the list no longer holds the plan, or its newest prices use a rule the integration cannot price, the repair **Your tariff needs attention** appears and the saved rates stay as they are. A tariff you edited by hand is never changed.
 
 **Configure → Tariff → Tariff source** has two more choices for a tariff that follows the list. **Turn automatic updates off** keeps your prices when the supplier publishes new ones and raises the repair "A newer version of your tariff is available" instead. **Turn automatic updates on** follows the list again. **Undo the last update** (shown once an update has been applied) puts back the prices from before it and turns automatic updates off, so the same prices are not applied again. See [A newer version of your tariff is available](troubleshooting.md#a-newer-version-of-your-tariff-is-available) and [Your tariff needs attention](troubleshooting.md#your-tariff-needs-attention).
 

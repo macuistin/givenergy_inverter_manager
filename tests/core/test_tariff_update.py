@@ -14,16 +14,30 @@ from utility_tariffs_lib.tariff.periods import RatePeriod
 from custom_components.givenergy_inverter_manager.core.tariff_update import (
     NOT_LISTED,
     Outcome,
-    decide,
     ended,
-    moved,
     undo,
 )
+from custom_components.givenergy_inverter_manager.core.tariff_update import decide as _decide
+from custom_components.givenergy_inverter_manager.core.tariff_update import moved as _moved
 from custom_components.givenergy_inverter_manager.core.wizard_store import (
+    StorePlan,
     choose_tariff,
     source_options,
     source_record,
 )
+
+
+def _plan(definition):  # noqa: ANN001, ANN202
+    return StorePlan({}, definition, definition.effective_from)
+
+
+def decide(record, definition, options, bill_start_day):  # noqa: ANN001, ANN202
+    return _decide(record, _plan(definition), options, bill_start_day)
+
+
+def moved(record, picked, definition, options, bill_start_day):  # noqa: ANN001, ANN202, PLR0913
+    return _moved(record, picked, _plan(definition), options, bill_start_day)
+
 
 PICKED = {"country": "IE", "provider": "acme", "tariff": "home", "area": "all"}
 
@@ -88,10 +102,10 @@ def test_with_updates_off_a_newer_revision_is_only_offered() -> None:
     assert decision.options == {}
 
 
-def test_a_revision_the_options_cannot_hold_needs_attention() -> None:
+def test_a_revision_that_cannot_be_priced_needs_attention() -> None:
     record, options = _saved()
-    odd = _definition(date(2026, 6, 1), rate_periods=[RatePeriod("Night", 0.18, time(23, 10), time(8))])
-    decision = decide(record, odd, options, 1)
+    many = [RatePeriod(f"R{hour}", 0.1 + hour / 100, time(hour), time(hour + 1)) for hour in range(6)]
+    decision = decide(record, _definition(date(2026, 6, 1), rate_periods=many), options, 1)
     assert decision.outcome is Outcome.ATTENTION
     assert decision.reasons
 

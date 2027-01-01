@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import date
 from decimal import Decimal
 from typing import Any
 
@@ -24,10 +25,12 @@ from ..conf import (
     CONF_PSO_LEVY,
     CONF_RATE_PERIODS,
     CONF_STANDING_CHARGE,
+    CONF_TARIFF_PLAN,
     CONF_TARIFF_SOURCE,
     CONF_VAT_INCLUDED,
     CONF_VAT_RATE,
 )
+from .plan_day import day_options, day_view_reason, plan_record
 from .tariff_source import PROBE_EXPORTS, NotRepresentable, materialise, prices_match
 
 # Country names for the codes the store holds. Any other code is shown as it is.
@@ -103,6 +106,30 @@ def choose_tariff(
     return StoreChoice(options=options)
 
 
+@dataclass(frozen=True)
+class StorePlan:
+    """A plan read from the store: the document as published and what it parses to."""
+
+    document: Mapping[str, Any]
+    definition: TariffDefinition
+    on: date
+
+
+def choose_plan(
+    plan: StorePlan, bill_start_day: int, export_rate: float | None = None
+) -> StoreChoice:
+    """As `choose_tariff`, and a plan the options cannot hold is kept whole and priced by day."""
+    flat = choose_tariff(plan.definition, bill_start_day, export_rate)
+    if flat.usable or day_view_reason(plan.definition) is not None:
+        return flat
+    options = day_options(plan.definition, plan.on)
+    if CONF_EXPORT_RATE not in options:  # the plan's bill credits nothing for export
+        options[CONF_EXPORT_RATE] = float(export_rate or 0)
+    options[CONF_BILL_START_DAY] = bill_start_day
+    options[CONF_TARIFF_PLAN] = plan_record(plan.document, plan.on)
+    return StoreChoice(options=options)
+
+
 def source_record(
     picked: Mapping[str, str], definition: TariffDefinition, export_rate: float | None = None
 ) -> dict[str, Any]:
@@ -127,8 +154,11 @@ def source_record(
 
 
 def source_options(record: Mapping[str, Any], choice: StoreChoice) -> dict[str, Any]:
-    """The option values a store tariff sets, the source record included."""
-    return {**choice.options, CONF_TARIFF_SOURCE: dict(record)}
+    """The option values a store tariff sets, the source record included.
+
+    The kept plan is always set, so picking a plan the options hold drops one kept before.
+    """
+    return {CONF_TARIFF_PLAN: None, **choice.options, CONF_TARIFF_SOURCE: dict(record)}
 
 
 def _money(value: float, currency: str) -> str:
@@ -166,6 +196,11 @@ def _described(options: Mapping[str, Any], definition: TariffDefinition) -> str:
         where = "already in the prices" if options[CONF_VAT_INCLUDED] else "added to the prices"
         lines.append(f"VAT: {options[CONF_VAT_RATE]:g}%, {where}")
     since = f"Prices in force from {definition.effective_from:%-d %B %Y}, as published."
+    if options.get(CONF_TARIFF_PLAN):
+        since += (
+            " These are the prices for today, with every tax and charge included. "
+            "This plan is kept whole, and the prices are worked out again each day."
+        )
     source = f" Source: {definition.source_url}." if definition.source_url else ""
     rates = "\n".join(f"- {line}" for line in lines)
     return f"{rates}\n\n{since}{source} Check them against your bill."

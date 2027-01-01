@@ -27,10 +27,12 @@ from ..const import (
     CONF_EXPORT_RATE,
     CONF_RATE_PERIODS,
     CONF_TARIFF_CHANGES,
+    CONF_TARIFF_PLAN,
     CONF_TARIFF_REVIEWED_ON,
     TARIFF_RATE_KEYS,
     TARIFF_REVIEW_STALE_DAYS,
 )
+from .plan_day import PLAN_KEYS, on_plan_day
 from .tariff_config import build_tariff
 
 __all__ = [
@@ -99,6 +101,7 @@ def tariff_in_force(cfg: dict[str, Any], on: date) -> dict[str, Any]:
     Returns *cfg* itself when no change applies, so a config with no dated change
     behaves exactly as before.
     """
+    cfg = on_plan_day(cfg, on)  # a dated change typed by hand still wins
     due = [c for c in parse_tariff_changes(cfg.get(CONF_TARIFF_CHANGES)) if c.effective <= on]
     return {**cfg, **due[-1].rates} if due else cfg
 
@@ -188,6 +191,9 @@ def options_after_tariff_save(
         _store_changes(result, changes_with_scheduled(result.get(CONF_TARIFF_CHANGES), change))
         result[CONF_TARIFF_REVIEWED_ON] = today.isoformat()
         return result
+    if sub.updates and in_force.get(CONF_TARIFF_PLAN):
+        # A hand edit of a plan priced by day starts from today's prices, not the picked day's.
+        result.update({key: in_force[key] for key in PLAN_KEYS if key in in_force})
     result.update(sub.updates)
     _store_changes(result, changes_still_ahead(result.get(CONF_TARIFF_CHANGES), today))
     if build_tariff(in_force) != build_tariff({**in_force, **sub.updates}):
