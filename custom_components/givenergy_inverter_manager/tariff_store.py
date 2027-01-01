@@ -4,6 +4,10 @@ tariff_store.py - reads the maintained tariff store for the setup and options sc
 The store client (`utility_tariffs_lib.tariffstore.AsyncStore`) is async and takes the web session
 it reads through, so nothing here blocks the event loop and no thread is involved:
 
+- A file is asked of the tariff service first, which hands it out encrypted with its key. The
+  library does the asking and the opening. When the service cannot give the countries index, the
+  saved copy answers for up to a week. After that, and for any file with no saved copy, the public
+  store is read.
 - Files are fetched through Home Assistant's shared web session, so the host's proxy and
   certificate settings apply.
 - What was read is kept in a folder under `.storage`, so a tariff in use is downloaded once and can
@@ -11,7 +15,9 @@ it reads through, so nothing here blocks the event loop and no thread is involve
 - Calls take turns, one at a time per install, because the daily update check and the plan ranking
   can ask for the same file together and share one cache folder.
 
-Only static file paths are requested. Nothing about the install, its place or its usage is sent.
+A request to the service carries an anonymous id of this install (a hash, not shared with other
+integrations) and the integration and library versions. No usage and no settings are sent. The
+public store is asked for static file paths only.
 Home Assistant imports are lazy, as in `slot_store.py`, so the unit tests do not need them.
 """
 
@@ -22,6 +28,7 @@ import logging
 import weakref
 from collections.abc import Awaitable, Callable
 from datetime import date
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeVar
 
@@ -33,7 +40,13 @@ from utility_tariffs_lib.tariffstore import (
     session_reader,
 )
 
-from .const import DEFAULT_TARIFF_STORE_URL, DOMAIN
+from .const import (
+    DEFAULT_TARIFF_FILES_URL,
+    DEFAULT_TARIFF_SERVICE_URL,
+    DEFAULT_TARIFF_STORE_URL,
+    DOMAIN,
+    INTEGRATION_VERSION,
+)
 from .core.wizard_store import StorePlan
 
 if TYPE_CHECKING:
@@ -42,6 +55,11 @@ if TYPE_CHECKING:
 _LOG = logging.getLogger(__name__)
 _T = TypeVar("_T")
 REQUEST_TIMEOUT_S = 30
+# Shorter for the service: the public store is behind it and answers if it does not.
+SERVICE_TIMEOUT_S = 10
+ROOT_INDEX = "index.json"
+# While the service fails, a saved countries index younger than this beats the public store.
+SAVED_INDEX_MAX_AGE_S = 7 * 86_400
 CACHE_FOLDER = f"{DOMAIN}_tariff_store"
 
 
@@ -64,6 +82,108 @@ def _reader(
     return session_reader(session, base, timeout=REQUEST_TIMEOUT_S, errors=(ClientError,))
 
 
+def _service_fetch(session: Any) -> Callable[[str, dict[str, str]], Awaitable[bytes]]:
+    """How the library's service reader fetches: any failure is an OSError."""
+    from aiohttp import ClientError
+
+    async def fetch(url: str, headers: dict[str, str]) -> bytes:
+        try:
+            async with asyncio.timeout(SERVICE_TIMEOUT_S):
+                async with session.get(url, headers=headers) as reply:
+                    reply.raise_for_status()
+                    body: bytes = await reply.read()
+                    return body
+        except ClientError as error:
+            raise OSError(str(error)) from error
+
+    return fetch
+
+
+def _library_version() -> str:
+    try:
+        return version("utility-tariffs-lib")
+    except PackageNotFoundError:  # pragma: no cover - the library is a requirement
+        return "unknown"
+
+
+# DEPRECATED: the public store behind the service. Remove it, with `_reader` and
+# DEFAULT_TARIFF_STORE_URL, in the minor release after the first one that reads through the service.
+# tests/test_tariff_service.py must still show that the service is asked first.
+def _cache_before_store(
+    service: Callable[[str], Awaitable[bytes]],
+    store_read: Callable[[str], Awaitable[bytes]],
+    cache: AsyncFolderCache,
+) -> Callable[[str], Awaitable[bytes]]:
+    """The service, then the saved copy, then the public store.
+
+    Only the countries index is ever asked for again. Failing it here makes the library answer from
+    the saved one, whose checksums match the saved files. Any other file is asked for only when no
+    saved copy is the right one, so the public store is the only place left."""
+
+    async def read(path: str) -> bytes:
+        try:
+            return await service(path)
+        except OSError:
+            if path == ROOT_INDEX:
+                age = await cache.age(ROOT_INDEX)
+                if age is not None and age < SAVED_INDEX_MAX_AGE_S:
+                    raise
+        return await store_read(path)
+
+    return read
+
+
+async def _through_service(
+    hass: HomeAssistant,
+    store_read: Callable[[str], Awaitable[bytes]],
+    cache: AsyncFolderCache,
+) -> Callable[[str], Awaitable[bytes]]:
+    """The service first, or the store alone when there is no service."""
+    if not (DEFAULT_TARIFF_SERVICE_URL and DEFAULT_TARIFF_FILES_URL):
+        return store_read
+    try:
+        # Imported here: a library loaded before an upgrade may not have these yet, and then the
+        # store alone is read until the next restart.
+        from utility_tariffs_lib.tariffstore import (
+            AsyncServiceReader,
+            Endpoints,
+            Who,
+            install_id,
+        )
+    except ImportError:
+        return store_read
+    from homeassistant.helpers import instance_id
+
+    who = Who(
+        # Hashed with the domain, so another integration on this Home Assistant has its own id.
+        install=install_id(f"{await instance_id.async_get(hass)}/{DOMAIN}"),
+        lib=await hass.async_add_executor_job(_library_version),
+        integration=f"givenergy/{INTEGRATION_VERSION}",
+    )
+    service = AsyncServiceReader(
+        Endpoints(service=DEFAULT_TARIFF_SERVICE_URL, files=DEFAULT_TARIFF_FILES_URL),
+        who,
+        _service_fetch(_home_assistant_session(hass)),
+    )
+    return _cache_before_store(service, store_read, cache)
+
+
+def _service_first(
+    hass: HomeAssistant,
+    store_read: Callable[[str], Awaitable[bytes]],
+    cache: AsyncFolderCache,
+) -> Callable[[str], Awaitable[bytes]]:
+    """A reader that sets the service up on its first read, which needs the instance id."""
+    ready: list[Callable[[str], Awaitable[bytes]]] = []
+
+    async def read(path: str) -> bytes:
+        if not ready:
+            ready.append(await _through_service(hass, store_read, cache))
+        return await ready[0](path)
+
+    return read
+
+
 _LOCKS: weakref.WeakKeyDictionary[Any, asyncio.Lock] = weakref.WeakKeyDictionary()
 
 
@@ -78,10 +198,11 @@ class TariffStoreAccess:
 
     def __init__(self, hass: HomeAssistant, store: AsyncStore | None = None) -> None:
         self._hass = hass
-        self._store = store if store is not None else AsyncStore(
-            _reader(hass, DEFAULT_TARIFF_STORE_URL),
-            AsyncFolderCache(Path(hass.config.path(".storage", CACHE_FOLDER))),
-        )
+        if store is None:
+            cache = AsyncFolderCache(Path(hass.config.path(".storage", CACHE_FOLDER)))
+            read = _service_first(hass, _reader(hass, DEFAULT_TARIFF_STORE_URL), cache)
+            store = AsyncStore(read, cache)
+        self._store = store
 
     @property
     def offline(self) -> bool:

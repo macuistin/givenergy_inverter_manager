@@ -31,7 +31,13 @@ The cheapest timed period also sets when the overnight charge is written and whi
 
 Setup can fill in the tariff for you. On the tariff page, choose **Choose from the list**, then pick your country, supplier and plan. A plan with more than one area asks for yours, and it is never guessed from where you live. The last screen shows the rates in the words of a bill, with the date the prices came into force and where they were published, and asks for your bill start day. Check the figures against your bill before you submit.
 
-The prices come from an open, published list. Only the file requests for the list are sent, and nothing about your install goes with them. The list is kept on your Home Assistant after it is read, so a plan you chose stays readable without a network. Each time you open the list, the index is read again, and only what changed is downloaded, so a newly published plan is offered straight away. The host that serves the files can take a few minutes to show a new file. If the store cannot be reached, the saved copy is used.
+The prices come from an open, published list. The list is kept on your Home Assistant after it is read, so a plan you chose stays readable without a network. Each time you open the list, the index is read again, and only what changed is downloaded, so a newly published plan is offered straight away. The host that serves the files can take a few minutes to show a new file. If the list cannot be reached, the saved copy is used.
+
+### Where the list is read from, and what is sent
+
+The integration asks the tariff service at `ha.powercompare.org` first, and fetches the file it names from `ha-files.powercompare.org`. While the service cannot be reached, a saved list less than a week old is used. When there is no saved copy, or it is older, the files are read from their public copy on GitHub. The public copy will be removed in a later release.
+
+A request to the service carries an anonymous ID for this install, made by hashing Home Assistant's instance ID, and the versions of the integration and its tariff library. The service uses them to limit downloads and count installs, and it records the country, region and network the request came from. No usage, readings, settings or names are sent. The daily plan ranking and plan check make these requests too. A request to GitHub carries none of this.
 
 Choosing from the list copies the prices into the same settings you can type in, so the planner, the sensors and Configure work as before. The copy is checked: it must price a set of test bills to the smallest currency unit the same as the published plan. A plan that fails the check is priced day by day, as below, when that is possible.
 

@@ -1,6 +1,6 @@
 # GivEnergy Inverter Manager
 
-Home Assistant integration for GivEnergy inverters. It reads inverter data from GivTCP over MQTT, sets the overnight charge target, diverts spare solar to an immersion heater, and tracks energy costs across your tariff periods. Nothing leaves your network: the integration only reads and writes Home Assistant entities.
+Home Assistant integration for GivEnergy inverters. It reads inverter data from GivTCP over MQTT, sets the overnight charge target, diverts spare solar to an immersion heater, and tracks energy costs across your tariff periods. It controls the inverter only through Home Assistant entities. It goes online to read tariff plans, and [what that sends](tariff.md#where-the-list-is-read-from-and-what-is-sent) is described with them.
 
 This documentation matches version 0.30.0.
 

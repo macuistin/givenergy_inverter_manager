@@ -338,6 +338,8 @@ if not _PLUGIN_MISSING:
             raise OSError("no network in the tests")
 
         monkeypatch.setattr(tariff_store, "_reader", lambda *_args, **_kwargs: unreachable)
+        # No service either, so nothing asks the real one.
+        monkeypatch.setattr(tariff_store, "DEFAULT_TARIFF_SERVICE_URL", "")
 
     @pytest.fixture(autouse=True)
     def _no_write_retry_delay(monkeypatch):
