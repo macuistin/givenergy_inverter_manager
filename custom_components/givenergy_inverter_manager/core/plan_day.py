@@ -19,7 +19,6 @@ from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
-from decimal import Decimal
 from functools import lru_cache
 from typing import Any
 
@@ -185,8 +184,6 @@ def _day_reason(definition: TariffDefinition, on: date) -> str | None:
     slots, midnight = _day_slots(definition, on)
     if len({slot.export_price for slot in slots}) > 1:
         return "the export price changes by time of day"
-    if any(slot.import_price < Decimal(0) for slot in slots):
-        return "a price goes below zero"
     if len(_timed(_runs(slots, midnight))) > MAX_TIMED_RATES:
         return f"it has more than {MAX_TIMED_RATES} timed rates in a day"
     return None

@@ -21,6 +21,7 @@ from custom_components.givenergy_inverter_manager.core.tariff import (
 )
 from custom_components.givenergy_inverter_manager.core.tariff_config import build_tariff
 from custom_components.givenergy_inverter_manager.core.tariff_update import Outcome, decide, undo
+from custom_components.givenergy_inverter_manager.core.wizard_changes import describe_changes
 from custom_components.givenergy_inverter_manager.core.wizard_store import (
     StorePlan,
     choose_plan,
@@ -162,3 +163,53 @@ def test_the_export_price_is_left_alone_when_the_plan_pays_none() -> None:
     document["export"] = {"base": {"name": "Export", "price": "0"}}
 
     assert "export_rate" not in day_options(parse_definition(document), FRIDAY)
+
+
+def _banded_tiers() -> dict[str, Any]:
+    document = _weekend_plan()
+    document["bill"]["total"]["of"]["of"]["energy"] = {
+        "kind": "tiered_energy",
+        "blocks": {
+            "first": {"from_kwh": "0", "upto_kwh": "100", "price": "0.2"},
+            "rest": {"from_kwh": "100", "price": "0.3"},
+        },
+    }
+    return document
+
+
+def _event_rates() -> dict[str, Any]:
+    document = _weekend_plan()
+    document["import"]["zones"][1]["events"] = "peak-days"
+    return document
+
+
+def _export_by_time() -> dict[str, Any]:
+    document = _weekend_plan()
+    document["export"]["zones"] = [
+        {"name": "Evening", "priority": 1, "price": "0.3", "hours": "17:00-19:00"}
+    ]
+    document["bill"]["total"] = {
+        "kind": "sum",
+        "of": {"rest": document["bill"]["total"], "export": {"kind": "export_credit"}},
+    }
+    return document
+
+
+@pytest.mark.parametrize(
+    ("document", "reason"),
+    [
+        (_banded_tiers(), "the price depends on how much you have used"),
+        (_event_rates(), "its rates follow announced events or the month of the bill"),
+        (_export_by_time(), "the export price changes by time of day"),
+    ],
+)
+def test_a_plan_that_cannot_be_priced_by_day_says_why(
+    document: dict[str, Any], reason: str
+) -> None:
+    assert day_view_reason(parse_definition(document)) == reason
+
+
+def test_the_change_list_says_only_that_a_plan_is_kept() -> None:
+    lines = describe_changes({}, {"tariff_plan": _saved()["tariff_plan"]})
+
+    assert lines == ["Tariff plan priced by day: no to yes"]
