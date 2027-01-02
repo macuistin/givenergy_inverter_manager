@@ -18,9 +18,17 @@ from homeassistant.util import dt as dt_util
 from ..const import IMMERSION_SWITCH_COOLDOWN_MINUTES
 from ..core.tariff import build_tariff, tariff_in_force
 from .templates import tariff_table
-from .views import SUB_EV, SUB_IMMERSION, SUB_SETTINGS, SUB_SHADOW, TAB_VIEWS, Builder
+from .views import (
+    SUB_EV,
+    SUB_IMMERSION,
+    SUB_SETTINGS,
+    SUB_SHADOW,
+    TAB_VIEWS,
+    Builder,
+)
 
 CARD_TYPE = "custom:givenergy-manager-card"
+SUB_DEVICES = "devices"
 
 _KEPT_OF_A_VIEW = frozenset({"title", "path", "icon", "subview", "back_path", "visible"})
 
@@ -188,6 +196,7 @@ def _paths(builder: Builder) -> dict[str, str]:
         "settings": SUB_SETTINGS,
     }
     paths.update({key: path for key, path in keys.items() if builder.has_subview(path)})
+    paths[SUB_DEVICES] = SUB_DEVICES  # only the card has this page, and everyone may see it
     return paths
 
 
@@ -234,6 +243,19 @@ def card_tabs(builder: Builder) -> list[dict[str, Any]]:
             view.update(subview=True, back_path=first)
         views.append(view)
     return views
+
+
+def devices_page(builder: Builder) -> dict[str, Any]:
+    """What each device cost. Only the card draws it, so it has no standard view to keep."""
+    return {
+        "title": "Devices",
+        "path": SUB_DEVICES,
+        "icon": "mdi:power-socket-eu",
+        "subview": True,
+        "back_path": TAB_VIEWS[0].path,
+        "type": "panel",
+        "cards": [{**_card_config(builder), "page": SUB_DEVICES}],
+    }
 
 
 def card_page(builder: Builder, standard: dict[str, Any]) -> dict[str, Any]:

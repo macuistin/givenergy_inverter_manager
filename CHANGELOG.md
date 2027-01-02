@@ -6,6 +6,11 @@ What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP
 
 **Added**
 
+- A **Devices** page on the new dashboard. It shows what each device cost today, over 7 days or this
+  bill, and how much of that came from solar, the battery and the grid. Administrators choose the
+  devices there. The list is the Energy dashboard's own list of devices.
+- On the new dashboard, Hot water and EV charger open as pop-ups over the page you are on.
+- On the new dashboard, tap a line chart to read every value at that moment.
 - The bill table on the dashboard says what the finished days of this bill period cost for energy against the same days a year ago, once a year of daily history is held.
 - More plans can be chosen from the list. A plan with weekend or seasonal rates, or with a charge
   or tax the settings have no field for, is kept whole and priced day by day, with everything
@@ -19,6 +24,8 @@ What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP
 
 **Fixes**
 
+- The alternative heating banner no longer says the water is close to its lower limit when it is
+  below it. The new dashboard gives both temperatures.
 - On the new dashboard, **What it should cost** on Tomorrow is drawn as a table again, not as a
   line of text full of `|` characters.
 - **Find a cheaper plan** and the daily **Tariff Rank** no longer rank plans you could not switch
@@ -29,6 +36,7 @@ What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP
 
 **Upgrading**
 
+- Two more libraries are needed for the Devices page. Home Assistant installs them.
 - Requests to the tariff service carry an anonymous ID for your install and the versions of the
   integration and its tariff library, and the service records the country, region and network. No
   usage or settings are sent. See the tariff page of the documentation.

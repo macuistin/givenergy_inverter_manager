@@ -119,8 +119,8 @@ export function batteryChart(view, width = WIDTH) {
   const clock = (time) => new Date(time).toTimeString().slice(0, 5);
   return lines(
     [
-      { points: [...past.filter(([t]) => t >= from), [now.getTime(), soc]], colour: COLOURS.battery },
-      { points: planned, colour: COLOURS.battery, dashed: true },
+      { name: "Battery", points: [...past.filter(([t]) => t >= from), [now.getTime(), soc]], colour: COLOURS.battery },
+      { name: "Planned", points: planned, colour: COLOURS.battery, dashed: true },
     ],
     {
       from, to, top: 100, unit: "%", marks, width,
@@ -232,7 +232,7 @@ function solarCurve(view) {
   return card(
     "Solar, predicted and produced",
     lines(
-      [{ points: forecast, colour: "#ffe3a3", dashed: true }, { points: made.filter(([t]) => t >= from), colour: COLOURS.solar, area: true }],
+      [{ name: "Predicted", points: forecast, colour: "#ffe3a3", dashed: true }, { name: "Produced", points: made.filter(([t]) => t >= from), colour: COLOURS.solar, area: true }],
       { from, to, top, unit: "kW", ticks: hours() },
     ) + legend([["Predicted", "#ffe3a3"], ["Produced", COLOURS.solar]]),
   );
@@ -321,7 +321,7 @@ function forecastCurve(view) {
   return card(
     "Solar through the day",
     lines(
-      [{ points: main, colour: COLOURS.solar, area: true }, { points: dull, colour: "#ffe3a3", dashed: true }],
+      [{ name: "Forecast", points: main, colour: COLOURS.solar, area: true }, { name: "Dull day", points: dull, colour: "#ffe3a3", dashed: true }],
       { from, to: from + 86400000, top: nice(Math.max(0.5, ...main.map((p) => p[1]))), unit: "kW", ticks: hours(), width: wide(view) },
     ) + legend([["Forecast", COLOURS.solar], ["Dull day", "#ffe3a3"]]),
     true,

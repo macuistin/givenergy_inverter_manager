@@ -48,6 +48,7 @@ from .const import (
     INTEGRATION_VERSION,
 )
 from .dashboard import async_host_facts, build_dashboard
+from .device_commands import register_device_commands
 from .logging import get_logger
 from .services import loaded_entries
 
@@ -72,6 +73,7 @@ CARD_FILES = frozenset(
         "charts.js",
         "data.js",
         "devices.js",
+        "home_devices.js",
         "icons.js",
         "pages.js",
         "scene.js",
@@ -147,6 +149,7 @@ def _register_websocket_command(hass: HomeAssistant) -> None:
         connection.send_result(msg["id"], config)
 
     websocket_api.async_register_command(hass, ws_dashboard)
+    register_device_commands(hass)
 
 
 def strategy_module_url(hass: HomeAssistant) -> str:

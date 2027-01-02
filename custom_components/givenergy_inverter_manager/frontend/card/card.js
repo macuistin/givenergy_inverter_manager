@@ -6,6 +6,7 @@ import { icon } from "./icons.js";
 import { PAGES } from "./pages.js";
 import { DEVICE_PAGES, EV_CHARGER, HOT_WATER, evPage, hotWaterPage } from "./devices.js";
 import { SETTING_KEYS, settingsPage, stepped } from "./settings.js";
+import { DEVICES, homeDevicesPage } from "./home_devices.js";
 import { STYLES } from "./styles.js";
 
 const TABS = [["power-flow", "Now"], ["today", "Today"], ["plan", "Tonight"], ["tomorrow", "Tomorrow"], ["bill", "Bill"]];
@@ -14,12 +15,19 @@ const RELOAD_MS = 300000;
 const RECORDED_MS = 2000;
 const SETTINGS = "settings";
 // What the banners read, on a page that draws no figures.
-const BANNER_KEYS = ["dry_run_active", "charge_target_conflict", "setup_progress", "active_repairs", "immersion_run_limit"];
+const BANNER_KEYS = ["dry_run_active", "charge_target_conflict", "setup_progress", "active_repairs", "immersion_run_limit", "water_heating_ready_by_trigger", "water_heating_low_water_trigger", "immersion_water_temperature", "immersion_min_temp"];
 // The width the styles change to one column at.
 const NARROW_PX = 700;
 const DAY_MS = 86400000;
 const DEVICE_BODIES = { [HOT_WATER]: hotWaterPage, [EV_CHARGER]: evPage };
 const LIVE = { solar: "solar_power", battery: "battery_power", grid: "grid_power", home: "house_load", soc: "battery_soc" };
+
+function lowWater(hass, e) {
+  const water = num(hass, e.immersion_water_temperature);
+  const lowest = num(hass, e.immersion_min_temp);
+  if (water === null || lowest === null || water >= lowest) return "The water is close to its lower limit.";
+  return `The water is at ${Math.round(water)} °C, below its lower limit of ${Math.round(lowest)} °C.`;
+}
 
 // What the home needs from its owner, each with the sub-view that answers it, if any.
 export function needs(hass, e, paths) {
@@ -45,7 +53,7 @@ export function needs(hass, e, paths) {
   }
   for (const key of ["water_heating_ready_by_trigger", "water_heating_low_water_trigger"]) {
     if (text(hass, e[key]) === "start_now") {
-      out.push({ title: "Start the alternative heating.", body: key.includes("ready") ? "Start it now to have the water ready on time." : "The water is close to its lower limit.", path: paths.immersion });
+      out.push({ title: "Start the alternative heating.", body: key.includes("ready") ? "Start it now to have the water ready on time." : lowWater(hass, e), path: paths.immersion });
       break;
     }
   }
@@ -64,6 +72,7 @@ export class GivEnergyManagerCard extends HTMLElement {
     this._pending = {};
     this._error = "";
     this._signature = "";
+    this._range = "bill";
   }
 
   getCardSize() {
@@ -96,6 +105,7 @@ export class GivEnergyManagerCard extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this._closePopup();
     this._stop();
     this._watch?.disconnect();
   }
@@ -103,8 +113,10 @@ export class GivEnergyManagerCard extends HTMLElement {
   _ids() {
     const c = this._config;
     if (c.page === SETTINGS) return [...SETTING_KEYS, ...BANNER_KEYS].map((key) => c.entities[key]).filter(Boolean);
+    if (c.page === DEVICES) return BANNER_KEYS.map((key) => c.entities[key]).filter(Boolean);
     if (DEVICE_PAGES[c.page]) return [...DEVICE_PAGES[c.page].keys, ...BANNER_KEYS].map((key) => c.entities[key]).filter(Boolean);
-    return [...Object.values(c.entities), c.forecast, c.today_forecast].filter(Boolean);
+    const popup = this._popup ? DEVICE_PAGES[this._popup].keys.map((key) => c.entities[key]) : [];
+    return [...Object.values(c.entities), ...popup, c.forecast, c.today_forecast].filter(Boolean);
   }
 
   async _ask(message) {
@@ -127,9 +139,10 @@ export class GivEnergyManagerCard extends HTMLElement {
     this._render();
   }
 
-  async _loadDevice() {
+  // Reads what a device page charts, into the page's own figures or the pop-up's.
+  async _loadDevice(page = this._config.page, into = this._data) {
     const e = this._config.entities;
-    const read = DEVICE_PAGES[this._config.page];
+    const read = DEVICE_PAGES[page];
     const present = (keys) => keys.map((key) => e[key]).filter((id) => id && this._hass.states[id]);
     const now = new Date();
     const dayIds = present(read.daily);
@@ -138,14 +151,71 @@ export class GivEnergyManagerCard extends HTMLElement {
       dayIds.length ? this._statistics(dayIds, dayStart(now - 6 * DAY_MS), "day") : null,
       historyIds.length ? this._ask({ type: "history/history_during_period", start_time: new Date(now - DAY_MS).toISOString(), entity_ids: historyIds, minimal_response: true, no_attributes: true, significant_changes_only: false }) : null,
     ]);
-    if (daily) this._data.daily = { values: Object.fromEntries(dayIds.map((id) => [id, changesByStart(daily[id], dayStart)])) };
-    if (history) this._data.history = history;
+    if (daily) into.daily = { values: Object.fromEntries(dayIds.map((id) => [id, changesByStart(daily[id], dayStart)])) };
+    if (history) into.history = history;
     this._render();
+  }
+
+  // The Hot water and EV charger pages open over the page the user is on.
+  _openPopup(page) {
+    this._stop();
+    this._popup = page;
+    this._popupData = {};
+    this._render();
+    const dialog = this.shadowRoot.querySelector("dialog");
+    if (!dialog.open) dialog.showModal();
+    return this._loadDevice(page, this._popupData);
+  }
+
+  _closePopup() {
+    this.shadowRoot?.querySelector("dialog[open]")?.close();
+  }
+
+  _paintPopup() {
+    const sheet = this.shadowRoot.querySelector(".sheet");
+    const page = this._popup;
+    sheet.innerHTML = page ? `${this._saveError()}<div class="grid">${DEVICE_BODIES[page]({ ...this._view(), history: undefined, daily: undefined, narrow: true, ...this._popupData })}</div>` : "";
+  }
+
+  // The costs over the range shown and, for an administrator, the list to choose from.
+  async _loadHomeDevices() {
+    const range = this._range;
+    const admin = Boolean(this._hass.user?.is_admin);
+    const [costs, list] = await Promise.all([
+      this._ask({ type: "givenergy_inverter_manager/devices", range }),
+      admin ? this._ask({ type: "givenergy_inverter_manager/devices_list" }) : undefined,
+    ]);
+    // A later press of another range owns what is shown.
+    if (range !== this._range) return;
+    this._data.devices = costs;
+    if (admin) this._data.groups = list?.groups ?? null;
+    this._render();
+  }
+
+  async _changeDevices({ change, device }) {
+    this._error = "";
+    try {
+      const list = await this._hass.callWS({ type: "givenergy_inverter_manager/devices_change", change, device });
+      this._data.groups = list.groups;
+    } catch (err) {
+      this._error = err?.message ?? String(err);
+    }
+    this._render();
+    await this._loadHomeDevices();
+  }
+
+  _showRange(range) {
+    this._range = range;
+    this._data.devices = undefined;
+    this._render();
+    return this._loadHomeDevices();
   }
 
   async _load() {
     this._loaded = Date.now();
+    if (this._popup) this._loadDevice(this._popup, this._popupData);
     if (this._config.page === SETTINGS) return this._loadChanges();
+    if (this._config.page === DEVICES) return this._loadHomeDevices();
     if (DEVICE_PAGES[this._config.page]) return this._loadDevice();
     const e = this._config.entities;
     const now = new Date();
@@ -293,7 +363,7 @@ export class GivEnergyManagerCard extends HTMLElement {
 
   _view() {
     const c = this._config;
-    return { hass: this._hass, e: c.entities, symbol: c.symbol, paths: c.paths, forecast: c.forecast, todayForecast: c.today_forecast, tariff: c.tariff, now: new Date(), narrow: this._narrow, pending: this._pending, error: this._error, cooldown: c.cooldown_minutes, ...this._data };
+    return { hass: this._hass, e: c.entities, symbol: c.symbol, paths: c.paths, forecast: c.forecast, todayForecast: c.today_forecast, tariff: c.tariff, now: new Date(), narrow: this._narrow, pending: this._pending, error: this._error, cooldown: c.cooldown_minutes, range: this._range, ...this._data };
   }
 
   _nav() {
@@ -302,7 +372,8 @@ export class GivEnergyManagerCard extends HTMLElement {
       .map(([key, label]) => `<button data-go="${esc(paths[key])}" ${key === page ? 'aria-current="page"' : ""}>${icon(key)}<span>${label}</span></button>`)
       .join("");
     const settings = this._hass.user?.is_admin && paths.settings ? `<button class="small" data-go="${esc(paths.settings)}" ${page === SETTINGS ? 'aria-current="page"' : ""}>${icon("settings")}<span>Settings</span></button>` : "";
-    return `<nav>${tabs}${settings}</nav>`;
+    const devices = paths.devices ? `<button class="small" data-go="${esc(paths.devices)}" ${page === DEVICES ? 'aria-current="page"' : ""}>${icon(DEVICES)}<span>Devices</span></button>` : "";
+    return `<nav>${tabs}${devices}${settings}</nav>`;
   }
 
   _banners() {
@@ -317,6 +388,7 @@ export class GivEnergyManagerCard extends HTMLElement {
     const open = [...this.shadowRoot.querySelectorAll("details")].map((d) => d.open);
     const focused = this.shadowRoot.activeElement?.dataset.key;
     this.shadowRoot.querySelector("main").innerHTML = this._body();
+    this._paintPopup();
     this.shadowRoot.querySelectorAll("details").forEach((d, i) => (d.open = open[i] ?? false));
     if (focused) this.shadowRoot.querySelector(`[data-key="${focused}"]`)?.focus();
     this._paintHero();
@@ -324,10 +396,13 @@ export class GivEnergyManagerCard extends HTMLElement {
 
   _body() {
     if (this._config.page === SETTINGS) return this._settingsBody();
-    const device = DEVICE_BODIES[this._config.page];
+    const device = this._config.page === DEVICES ? homeDevicesPage : DEVICE_BODIES[this._config.page];
     if (!device) return this._pageBody();
-    const error = this._error ? `<div class="need" role="alert"><p><b>That did not save.</b> ${esc(this._error)}</p></div>` : "";
-    return `${this._nav()}${this._banners()}${error}<div class="grid">${device(this._view())}</div>`;
+    return `${this._nav()}${this._banners()}${this._saveError()}<div class="grid">${device(this._view())}</div>`;
+  }
+
+  _saveError() {
+    return this._error ? `<div class="need" role="alert"><p><b>That did not save.</b> ${esc(this._error)}</p></div>` : "";
   }
 
   _pageBody() {
@@ -342,10 +417,12 @@ export class GivEnergyManagerCard extends HTMLElement {
 
   _attach() {
     const root = this.attachShadow({ mode: "open" });
-    root.innerHTML = `<style>${STYLES}</style><main></main><div class="tip" hidden></div>`;
+    root.innerHTML = `<style>${STYLES}</style><main></main><dialog><button class="close" data-close aria-label="Close">✕</button><div class="sheet"></div></dialog><div class="tip" hidden></div>`;
     const tip = root.querySelector(".tip");
     const show = (event) => {
       const mark = event.target.closest?.("[data-tip]");
+      // The pop-up is drawn above everything else, so its tooltip has to be inside it.
+      if (mark) (mark.closest("dialog") ?? root).append(tip);
       tip.hidden = !mark;
       if (!mark) return;
       const box = mark.getBoundingClientRect();
@@ -355,8 +432,20 @@ export class GivEnergyManagerCard extends HTMLElement {
     };
     for (const name of ["pointerover", "focusin", "click"]) root.addEventListener(name, show);
     window.addEventListener("scroll", () => (tip.hidden = true), true);
+    const dialog = root.querySelector("dialog");
+    dialog.addEventListener("close", () => {
+      this._popup = null;
+      tip.hidden = true;
+      this._paintPopup();
+    });
     root.addEventListener("click", (event) => {
+      // A press outside the pop-up lands on the dialog itself.
+      if (event.target === dialog || event.target.closest("[data-close]")) return dialog.close();
       if (event.target.closest("[data-play]")) return this._togglePlay();
+      const range = event.target.closest("[data-range]")?.dataset.range;
+      if (range) return this._showRange(range);
+      const change = event.target.closest("[data-change]");
+      if (change) return this._changeDevices(change.dataset);
       const set = event.target.closest("button[data-set]");
       if (set) return this._press(set);
       const to = event.target.closest("[data-go]")?.dataset.go;
@@ -376,6 +465,9 @@ export class GivEnergyManagerCard extends HTMLElement {
   }
 
   _go(path) {
+    const key = Object.keys(DEVICE_PAGES).find((page) => this._config.paths[page] === path);
+    if (key && key !== this._config.page) return this._openPopup(key);
+    this._closePopup();
     const base = window.location.pathname.split("/")[1];
     window.history.pushState(null, "", `/${base}/${path}`);
     window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));

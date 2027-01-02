@@ -69,11 +69,20 @@ class TestCardViews:
 
     def test_the_other_sub_views_stay_standard(self):
         def standard(look):
-            drawn = {"settings", "immersion", "ev-charger"}
+            drawn = {"settings", "immersion", "ev-charger", "devices"}
             views = _sub_views(dashboard_dict(FULL_CONFIG, look=look))
             return [view for view in views if view["path"] not in drawn]
 
         assert standard("cards") == standard("classic")
+
+    def test_the_card_alone_has_a_devices_page_that_everyone_may_see(self):
+        for is_admin in (True, False):
+            views = dashboard_dict(FULL_CONFIG, look="cards", is_admin=is_admin)["views"]
+            view = next(view for view in views if view["path"] == "devices")
+            assert view["cards"][0]["page"] == "devices"
+            assert view["cards"][0]["paths"]["devices"] == "devices"
+        classic = dashboard_dict(FULL_CONFIG, look="classic")["views"]
+        assert "devices" not in [view["path"] for view in classic]
 
     @pytest.mark.parametrize("path", ["immersion", "ev-charger"])
     def test_hot_water_and_the_charger_are_drawn_by_the_card(self, path):
@@ -131,6 +140,10 @@ const car = {
 };
 const charger = (word) => evPage({ ...car, hass: { states: { "sensor.ev": state(word), "switch.now": state("off"), "switch.pause": state("off") } } });
 const { needs } = await import("./card.js");
+const { homeDevicesPage } = await import("./home_devices.js");
+const { lines } = await import("./charts.js");
+const use = (cost) => ({ kwh: 2, cost, sources: [{ from: "grid_cheap", kwh: 2, cost }] });
+const costs = { cost: 1, unpriced: 0, rest: use(0.4), devices: [{ id: "sensor.w", name: "<Washer>", ...use(0.6) }] };
 const { rich, pipeTable, tomorrowPage } = await import("./pages.js");
 const state = (value, attributes = {}) => ({ state: value, attributes });
 const hass = (admin) => ({ user: { is_admin: admin }, states: {
@@ -159,6 +172,11 @@ const out = {
   value: [valueAt([[1, 5], [3, 7]], 2), valueAt([[1, 5]], 0)],
   hours: hourlySplit({ "sensor.h": [{ start: now.getTime(), change: 0.5 }] }, { house: "sensor.h", solar: null, discharge: null, imported: null, toBattery: null }, now).length,
   admin: needs(hass(true), entities, paths),
+  cold: [25, 48].map((water) => needs(
+    { user: {}, states: { "sensor.low": state("start_now"), "sensor.water": state(String(water)), "number.min": state("45") } },
+    { water_heating_low_water_trigger: "sensor.low", immersion_water_temperature: "sensor.water", immersion_min_temp: "number.min" },
+    paths,
+  )[0].body),
   other: needs(hass(false), entities, paths),
   stamp: stamp(now.getTime(), "en-GB"),
   playFrom: [playFrom(null, 1235, 1239), playFrom(1, 1235, 1239), playFrom(1, 600, 1239)],
@@ -187,6 +205,9 @@ const out = {
   noCharges: pipeTable("No finished charges yet."),
   plugged: charger("Waiting"),
   unplugged: charger("Disconnected"),
+  lineChart: lines([{ name: "Water", points: [[0, 0], [86400000, 20]], colour: "red" }, { name: "Lower", points: [[0, 5], [86400000, 5]], colour: "blue" }], { from: 0, to: 86400000, top: 20, unit: "°C", ticks: [] }),
+  homeDevices: homeDevicesPage({ symbol: "€", range: "week", devices: { listed: 1, costs }, groups: [{ id: "g", name: "Plug", area: "", where: "new", sensors: [] }] }),
+  noDevices: homeDevicesPage({ symbol: "€", range: "week", devices: { listed: 0, costs: null } }),
   noHeater: hotWaterPage({ e: {}, hass: { states: {} }, now: new Date(), paths: {}, symbol: "€" }),
   rich: rich("**Total** of *this*\\n\\n<table></table>"),
   outlook: tomorrowPage({
@@ -311,3 +332,26 @@ class TestCardScript:
         assert '<th class="num">Cost</th>' in page
         assert '<td>From the grid</td><td class="num">8.0 kWh</td><td class="num">€1.34</td>' in page
         assert '<td><b>Tomorrow</b></td><td class="num"></td><td class="num"><b>€1.09</b></td>' in page
+
+
+def test_the_devices_page_lists_each_cost_and_offers_the_devices_to_count(script):
+    page = script["homeDevices"]
+    assert "&#60;Washer&#62;" in page and "€0.60" in page and "Everything else" in page
+    assert 'data-range="week" aria-pressed="true"' in page
+    assert 'data-change="take" data-device="g"' in page
+    assert "Cheap grid" not in page
+    assert "data-change" not in script["noDevices"]
+    assert "No devices are counted yet" in script["noDevices"]
+
+
+def test_a_tap_on_a_line_chart_reads_every_line_at_that_moment(script):
+    chart = script["lineChart"]
+    assert chart.count('class="hit"') == 96
+    assert "Water 10.1 °C\nLower 5 °C" in chart
+
+
+def test_the_heating_banner_says_when_the_water_is_below_its_limit(script):
+    assert script["cold"] == [
+        "The water is at 25 °C, below its lower limit of 45 °C.",
+        "The water is close to its lower limit.",
+    ]

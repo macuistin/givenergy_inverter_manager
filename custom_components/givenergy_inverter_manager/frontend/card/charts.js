@@ -1,5 +1,5 @@
 // Small SVG charts. Every mark carries its figure in data-tip, so a tap or a pointer reads it.
-import { esc } from "./data.js";
+import { clock, esc } from "./data.js";
 
 // A chart is drawn in these units and scaled to its box, so a box twice as wide asks for a
 // drawing twice as wide, or its text doubles with it.
@@ -57,7 +57,32 @@ export function bars(columns, { unit, ticks, height = 170, width: across = WIDTH
   return frame({ height, width: across, top, unit, ticks }, body);
 }
 
-// lines: [{points: [[x, y]], colour, dashed, area}] with x in [from, to].
+// How many moments of a line chart a tap can tell apart: one for each quarter hour of a day.
+const SLICES = 96;
+
+// The value of a line at a moment, between the points either side. Null outside them.
+export function between(points, at) {
+  const next = points.findIndex(([x]) => x >= at);
+  if (next < 0 || (next === 0 && points[0][0] > at)) return null;
+  if (points[next][0] === at) return points[next][1];
+  const [[x0, y0], [x1, y1]] = [points[next - 1], points[next]];
+  return y0 + ((y1 - y0) * (at - x0)) / (x1 - x0);
+}
+
+// A strip for each moment over the chart, with what every named line held then.
+function readings(series, { from, to, unit, height, width }) {
+  const named = series.filter((line) => line.name && line.points.length > 1);
+  return Array.from({ length: SLICES }, (_, i) => {
+    const at = from + ((i + 0.5) / SLICES) * (to - from);
+    const held = named
+      .map((line) => [line.name, between(line.points, at)])
+      .filter(([, value]) => value !== null)
+      .map(([name, value]) => `${name} ${+value.toFixed(value < 10 ? 2 : 1)} ${unit}`);
+    return held.length ? `<rect class="hit" x="${(i * width) / SLICES}" y="0" width="${width / SLICES}" height="${height}" data-tip="${esc([clock(at), ...held].join("\n"))}"/>` : "";
+  }).join("");
+}
+
+// lines: [{name, points: [[x, y]], colour, dashed, area}] with x in [from, to], a time.
 export function lines(series, { from, to, top, unit, ticks, height = 160, width = WIDTH, band, marks = [] }) {
   const x = (value) => ((value - from) / (to - from)) * width;
   const y = (value) => height - (value / top) * (height - 14);
@@ -80,7 +105,7 @@ export function lines(series, { from, to, top, unit, ticks, height = 160, width 
       return `<circle cx="${x(at)}" cy="${y(value)}" r="4.5" fill="#4fdcc0"/><text class="lb" x="${x(at)}" y="${Math.max(12, y(value) - 10)}" text-anchor="${anchor}">${esc(label)}</text>`;
     })
     .join("");
-  return frame({ height, width, top, unit, ticks }, shade + drawn + labels);
+  return frame({ height, width, top, unit, ticks }, shade + drawn + labels + readings(series, { from, to, unit, height, width }));
 }
 
 export const legend = (items) =>

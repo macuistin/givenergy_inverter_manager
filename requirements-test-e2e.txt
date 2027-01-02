@@ -14,3 +14,5 @@ pytest-homeassistant-custom-component==0.13.375
 habluetooth==7.1.2
 # The tariff libraries, at the commit the manifest pins.
 utility-tariffs-lib==0.26.1
+utility-devices-lib==0.1.0
+utility-ha-lib==0.1.0

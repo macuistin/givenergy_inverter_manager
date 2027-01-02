@@ -1,7 +1,7 @@
-"""The manifest names a range of the tariff library, and the test environments install its floor.
+"""The manifest names a range of each shared library, and the test environments install its floor.
 
 Home Assistant keeps one copy of each package. A range lets this integration and any other that
-uses the library share one copy, where two exact pins would each put their own version back.
+uses a library share one copy, where two exact pins would each put their own version back.
 The floor is the version tested here, so the test environments install exactly that.
 """
 
@@ -12,33 +12,29 @@ import re
 
 from tests.helpers import PKG, ROOT
 
-RANGE = re.compile(r"utility-tariffs-lib>=(\d+\.\d+\.\d+),<1\.0")
+LIBRARIES = ("utility-tariffs-lib", "utility-devices-lib", "utility-ha-lib")
+RANGE = re.compile(r"(utility-[a-z-]+)>=(\d+\.\d+\.\d+),<1\.0")
 ENVIRONMENTS = ("requirements-test.txt", "requirements-test-e2e.txt", "tests/ha_e2e/requirements-floor.txt")
 
 
-def _manifest_requirements() -> list[str]:
-    return json.loads((PKG / "manifest.json").read_text(encoding="utf-8"))["requirements"]
+def _floors() -> dict[str, str]:
+    manifest = json.loads((PKG / "manifest.json").read_text(encoding="utf-8"))
+    matches = [RANGE.fullmatch(requirement) for requirement in manifest["requirements"]]
+    assert all(matches), manifest["requirements"]
+    return {match.group(1): match.group(2) for match in matches if match}
 
 
-def _floor() -> str:
-    (requirement,) = _manifest_requirements()
-    match = RANGE.fullmatch(requirement)
-    assert match, requirement
-    return match.group(1)
+def test_the_manifest_names_a_range_of_each_library_below_the_next_major_version() -> None:
+    assert tuple(_floors()) == LIBRARIES
 
 
-def test_the_manifest_names_one_range_of_the_library_below_the_next_major_version() -> None:
-    assert len(_manifest_requirements()) == 1
-    assert _floor()
+def test_every_test_environment_installs_the_floor_of_each_range() -> None:
+    wanted = {f"{name}=={floor}" for name, floor in _floors().items()}
+    for file in ENVIRONMENTS:
+        lines = (ROOT / file).read_text(encoding="utf-8").splitlines()
+        assert {line.strip() for line in lines if line.startswith("utility-")} == wanted, file
 
 
-def test_every_test_environment_installs_the_floor_of_the_range() -> None:
-    for name in ENVIRONMENTS:
-        lines = (ROOT / name).read_text(encoding="utf-8").splitlines()
-        pins = {line.strip() for line in lines if line.startswith("utility-tariffs-lib")}
-        assert pins == {f"utility-tariffs-lib=={_floor()}"}, name
-
-
-def test_the_beta_job_installs_the_floor_of_the_range() -> None:
+def test_the_beta_job_installs_the_floor_of_each_range() -> None:
     workflow = (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8")
-    assert re.findall(r"utility-tariffs-lib==([\d.]+)", workflow) == [_floor()]
+    assert dict(re.findall(r"(utility-[a-z-]+)==([\d.]+)", workflow)) == _floors()
