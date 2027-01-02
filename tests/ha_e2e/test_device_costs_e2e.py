@@ -11,14 +11,21 @@ import pytest
 from homeassistant.components.energy.data import async_get_manager
 from homeassistant.components.recorder.models import StatisticData, StatisticMeanType
 from homeassistant.components.recorder.statistics import async_import_statistics
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.components.recorder.common import (
     async_wait_recording_done,
 )
 from utility_tariffs_lib.tariff.slots import SlotEnergy
 
-from custom_components.givenergy_inverter_manager.const import DOMAIN
+from custom_components.givenergy_inverter_manager.const import CONF_HOUSE_LOAD, DOMAIN
+from custom_components.givenergy_inverter_manager.device_commands import (
+    device_hours,
+    inverter_meters,
+)
 
 WASHER = "sensor.washer_energy"
 
@@ -119,3 +126,140 @@ async def test_only_an_administrator_changes_the_list(
     await client.send_json({"id": 1, "type": f"{DOMAIN}/devices_list"})
     response = await client.receive_json()
     assert response["error"]["code"] == "unauthorized"
+
+
+async def test_the_bill_and_week_ranges_end_today(
+    hass, loaded_entry, washer, hass_ws_client
+):
+    client = await hass_ws_client(hass)
+    await _ask(client, 1, "devices_change", change="take", device=WASHER)
+    _record_use(hass, loaded_entry, 0.5)
+    await async_wait_recording_done(hass)
+    today = dt_util.now().date()
+
+    week = await _ask(client, 2, "devices", range="week")
+    bill = await _ask(client, 3, "devices")
+
+    assert week["costs"]["first"] == (today - timedelta(days=6)).isoformat()
+    assert week["costs"]["last"] == bill["costs"]["last"] == today.isoformat()
+    assert bill["costs"]["first"] <= today.isoformat()
+
+
+async def test_with_nothing_recorded_there_are_no_costs(
+    hass, loaded_entry, washer, hass_ws_client, monkeypatch
+):
+    history = loaded_entry.runtime_data.energy_history
+    monkeypatch.setattr(history, "between", lambda first, last: [])
+    client = await hass_ws_client(hass)
+
+    found = await _ask(client, 1, "devices", range="today")
+
+    assert found == {"listed": 0, "costs": None}
+
+
+async def test_a_sensor_is_added_renamed_hidden_and_shown(
+    hass, loaded_entry, washer, hass_ws_client
+):
+    client = await hass_ws_client(hass)
+
+    async def names(number, change, **fields):
+        result = await _ask(
+            client, number, "devices_change", change=change, device=WASHER, **fields
+        )
+        return [s for g in result["groups"] for s in g["sensors"] if s["id"] == WASHER]
+
+    assert (await names(1, "add", name="Washer"))[0]["name"] == "Washer"
+    assert (await names(2, "name", name="Laundry"))[0]["name"] == "Laundry"
+    await names(3, "hide")
+    await async_wait_recording_done(hass)
+    hidden = await _ask(client, 4, "devices", range="today")
+    await names(5, "show")
+    shown = await _ask(client, 6, "devices", range="today")
+
+    assert hidden["costs"] is None or hidden["costs"]["devices"] == []
+    assert shown["listed"] == 1
+
+
+async def test_an_unknown_device_is_an_error(hass, loaded_entry, washer, hass_ws_client):
+    client = await hass_ws_client(hass)
+
+    await client.send_json(
+        {"id": 1, "type": f"{DOMAIN}/devices_change", "change": "take", "device": "sensor.nope"}
+    )
+    response = await client.receive_json()
+
+    assert response["error"]["code"] == "not_found"
+
+
+async def test_nothing_is_answered_once_the_integration_is_unloaded(
+    hass, loaded_entry, washer, hass_ws_client
+):
+    client = await hass_ws_client(hass)
+    assert await hass.config_entries.async_unload(loaded_entry.entry_id)
+    for number, fields in enumerate(
+        [
+            {"type": f"{DOMAIN}/devices"},
+            {"type": f"{DOMAIN}/devices_list"},
+            {"type": f"{DOMAIN}/devices_change", "change": "take", "device": WASHER},
+        ],
+        start=1,
+    ):
+        await client.send_json({"id": number, **fields})
+        response = await client.receive_json()
+        assert response["error"]["code"] == "not_found"
+
+
+async def test_the_inverters_own_meters_are_not_devices(hass, loaded_entry):
+    owner = MockConfigEntry(domain="mqtt")
+    owner.add_to_hass(hass)
+    devices, entities = dr.async_get(hass), er.async_get(hass)
+    inverter = devices.async_get_or_create(
+        config_entry_id=owner.entry_id, identifiers={("mqtt", "inverter")}
+    )
+    battery = devices.async_get_or_create(
+        config_entry_id=owner.entry_id,
+        identifiers={("mqtt", "battery")},
+    )
+    devices.async_update_device(battery.id, via_device_id=inverter.id)
+    plug = devices.async_get_or_create(
+        config_entry_id=owner.entry_id, identifiers={("mqtt", "plug")}
+    )
+    sensors = {}
+    for device in (inverter, battery, plug):
+        (name,) = (i[1] for i in device.identifiers)
+        entry = entities.async_get_or_create(
+            "sensor", "mqtt", name, device_id=device.id, suggested_object_id=f"{name}_energy"
+        )
+        hass.states.async_set(entry.entity_id, "1")
+        sensors[name] = entry.entity_id
+
+    found = inverter_meters(hass, {CONF_HOUSE_LOAD: sensors["inverter"]})
+
+    assert sorted(found) == sorted([sensors["inverter"], sensors["battery"]])
+
+
+async def test_a_counter_reset_is_left_out(hass, loaded_entry, washer):
+    hour = dt_util.utcnow().replace(minute=0, second=0, microsecond=0) - timedelta(hours=3)
+    async_import_statistics(
+        hass,
+        {
+            "source": "recorder",
+            "statistic_id": WASHER,
+            "name": None,
+            "unit_of_measurement": "kWh",
+            "unit_class": "energy",
+            "has_sum": True,
+            "mean_type": StatisticMeanType.NONE,
+        },
+        [
+            StatisticData(start=hour, sum=5.0, state=5.0),
+            StatisticData(start=hour + timedelta(hours=1), sum=1000.0, state=1000.0),
+            StatisticData(start=hour + timedelta(hours=2), sum=1001.0, state=1001.0),
+        ],
+    )
+    await async_wait_recording_done(hass)
+
+    found = await device_hours(hass, [WASHER], hour + timedelta(hours=1), dt_util.utcnow())
+
+    assert list(found[WASHER].values()) == [pytest.approx(1.0)]
+    assert await device_hours(hass, [], hour, dt_util.utcnow()) == {}
