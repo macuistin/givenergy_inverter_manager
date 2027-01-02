@@ -9,15 +9,33 @@ import json
 import re
 import shutil
 import subprocess
+from datetime import date
 from pathlib import Path
 
 import pytest
 
+from custom_components.givenergy_inverter_manager.core.tomorrow_outlook import (
+    TomorrowOutlook,
+    outlook_table,
+)
 from tests.dashboard_support import FULL_CONFIG, dashboard_dict
 from tests.helpers import PKG
 
 CARD_DIR = PKG / "frontend" / "card"
 TABS = ["power-flow", "today", "plan", "tomorrow", "bill"]
+_OUTLOOK = TomorrowOutlook(
+    on=date(2026, 1, 11),
+    forecast_kwh=22.0,
+    import_kwh=8.0,
+    export_kwh=2.0,
+    import_cost=1.34,
+    export_credit=0.39,
+    charge_kwh=1.3,
+    charge_cost=0.14,
+    end_soc_pct=40.0,
+    min_soc_pct=20.0,
+    basis="forecast",
+)
 
 
 def _tabs(dashboard: dict) -> list[dict]:
@@ -105,14 +123,15 @@ import { splitHour, headline, chargeProjection, carWord, esc, money, valueAt, ho
 globalThis.HTMLElement = class {};
 globalThis.customElements = { get: () => undefined, define: () => {} };
 const { settingsPage, stepped, shown, recentChanges } = await import("./settings.js");
-const { waterWords, chargerWords, pipeTable, hotWaterPage, evPage } = await import("./devices.js");
+const { waterWords, chargerWords, hotWaterPage, evPage } = await import("./devices.js");
+const OUTLOOK = __OUTLOOK__;
 const car = {
   e: { ev_charger_state: "sensor.ev", ev_charge_now: "switch.now", ev_pause: "switch.pause" },
   now: new Date(2026, 0, 10, 19, 0), paths: {}, symbol: "€",
 };
 const charger = (word) => evPage({ ...car, hass: { states: { "sensor.ev": state(word), "switch.now": state("off"), "switch.pause": state("off") } } });
 const { needs } = await import("./card.js");
-const { rich } = await import("./pages.js");
+const { rich, pipeTable, tomorrowPage } = await import("./pages.js");
 const state = (value, attributes = {}) => ({ state: value, attributes });
 const hass = (admin) => ({ user: { is_admin: admin }, states: {
   "binary_sensor.dry": state("True", { test_instance: false }),
@@ -170,6 +189,10 @@ const out = {
   unplugged: charger("Disconnected"),
   noHeater: hotWaterPage({ e: {}, hass: { states: {} }, now: new Date(), paths: {}, symbol: "€" }),
   rich: rich("**Total** of *this*\\n\\n<table></table>"),
+  outlook: tomorrowPage({
+    e: { tomorrow_outlook: "sensor.outlook" }, paths: {}, symbol: "€", now,
+    hass: { states: { "sensor.outlook": state("1.09", { table: OUTLOOK }) } },
+  }),
 };
 console.log(JSON.stringify(out));
 """
@@ -183,7 +206,8 @@ def script(tmp_path_factory: pytest.TempPathFactory) -> dict:
     folder: Path = tmp_path_factory.mktemp("card")
     shutil.copytree(CARD_DIR, folder, dirs_exist_ok=True)
     (folder / "package.json").write_text('{"type": "module"}', encoding="utf-8")
-    (folder / "harness.mjs").write_text(_HARNESS, encoding="utf-8")
+    harness = _HARNESS.replace("__OUTLOOK__", json.dumps(outlook_table(_OUTLOOK, "€")))
+    (folder / "harness.mjs").write_text(harness, encoding="utf-8")
     done = subprocess.run(  # noqa: S603
         [node, "harness.mjs"], cwd=folder, capture_output=True, text=True, timeout=60, check=False
     )
@@ -279,3 +303,11 @@ class TestCardScript:
 
     def test_markdown_bold_and_italics_are_drawn(self, script):
         assert script["rich"] == "<p><b>Total</b> of <em>this</em></p><table></table>"
+
+    def test_the_cost_of_tomorrow_is_a_table_with_the_figures_in_their_own_cells(self, script):
+        page = script["outlook"]
+        assert "|" not in page and "**" not in page
+        assert page.count("<tr>") == 5
+        assert '<th class="num">Cost</th>' in page
+        assert '<td>From the grid</td><td class="num">8.0 kWh</td><td class="num">€1.34</td>' in page
+        assert '<td><b>Tomorrow</b></td><td class="num"></td><td class="num"><b>€1.09</b></td>' in page

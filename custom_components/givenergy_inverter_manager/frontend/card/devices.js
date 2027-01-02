@@ -1,7 +1,7 @@
 // The Hot water and EV charger pages.
 import { attr, clock, dayStart, esc, fixed, money, num, points, sentence, text } from "./data.js";
 import { WIDE_WIDTH, WIDTH, bars, legend, lines, nice } from "./charts.js";
-import { card, more, rich, row } from "./pages.js";
+import { card, more, pipeTable, rich, row } from "./pages.js";
 import { switchRow } from "./settings.js";
 
 const WATER = "#f08a4b";
@@ -53,15 +53,6 @@ export function chargerWords({ power, state, source, surplus }) {
   if (!surplus) return words;
   if (plugged) return `${words} Spare solar: ${surplus.toLowerCase()}.`;
   return `${words} ${surplus === "Available" ? "Spare solar is available and would go to the car once it is plugged in." : "There is no spare solar for it right now."}`;
-}
-
-// The integration's markdown pipe table as an HTML table, or its sentence.
-export function pipeTable(value) {
-  const rows = String(value ?? "").split("\n").filter((line) => line.startsWith("|"));
-  if (rows.length < 2) return value ? `<p class="quiet">${esc(value)}</p>` : "";
-  const cells = (line) => line.split("|").slice(1, -1).map((cell) => esc(cell.trim()));
-  const body = rows.filter((line) => !/^[|\s:-]+$/.test(line)).map((line, i) => `<tr>${cells(line).map((c) => (i ? `<td>${c}</td>` : `<td><b>${c}</b></td>`)).join("")}</tr>`);
-  return `<table>${body.join("")}</table>`;
 }
 
 const figures = (items) => {

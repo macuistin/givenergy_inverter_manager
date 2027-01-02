@@ -19,6 +19,8 @@ What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP
 
 **Fixes**
 
+- On the new dashboard, **What it should cost** on Tomorrow is drawn as a table again, not as a
+  line of text full of `|` characters.
 - **Find a cheaper plan** and the daily **Tariff Rank** no longer rank plans you could not switch
   to: plans that price only the network or only the supply, plans closed to new customers, and,
   when your tariff came from the list, plans sold only in another region. Where no plan is left to
