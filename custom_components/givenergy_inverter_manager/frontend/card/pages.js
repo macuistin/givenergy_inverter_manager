@@ -21,11 +21,29 @@ const figures = (items) =>
     .map(([label, value, colour]) => `<div><span>${esc(label)}</span><b style="color:${colour ?? "inherit"}">${esc(value)}</b></div>`)
     .join("")}</div>`;
 
-// Text the integration built itself: tables it escaped, with bold and paragraphs in markdown.
+const marks = (value) => value.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+
+const cells = (line) => line.trim().split("|").slice(1, -1).map((cell) => cell.trim());
+
+// A markdown pipe table as an HTML table, or its sentence. A "--:" column is right-aligned.
+export function pipeTable(value) {
+  const [head, rule, ...body] = String(value ?? "").split("\n").filter((line) => line.startsWith("|"));
+  if (!rule) return value ? `<p class="quiet">${esc(value)}</p>` : "";
+  const right = cells(rule).map((cell) => cell.endsWith(":"));
+  const tr = (line, tag) =>
+    `<tr>${cells(line).map((cell, i) => `<${tag}${right[i] ? ' class="num"' : ""}>${marks(esc(cell))}</${tag}>`).join("")}</tr>`;
+  return `<table class="md">${tr(head, "th")}${body.map((line) => tr(line, "td")).join("")}</table>`;
+}
+
+// Text the integration built itself: tables it escaped or wrote in markdown, with bold and paragraphs.
 export const rich = (value) =>
   String(value ?? "")
     .split(/\n{2,}/)
-    .map((block) => (block.trimStart().startsWith("<") ? block : `<p>${block.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*([^*\n]+)\*/g, "<em>$1</em>")}</p>`))
+    .map((block) => {
+      const start = block.trimStart();
+      if (start.startsWith("<")) return block;
+      return start.startsWith("|") ? pipeTable(start) : `<p>${marks(block)}</p>`;
+    })
     .join("");
 
 // The width to draw a full-width card's chart at. Narrow screens have one column.
