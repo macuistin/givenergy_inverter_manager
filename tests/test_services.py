@@ -51,11 +51,18 @@ def _data() -> CoordinatorData:
     return data
 
 
-def _coordinator(data=None, snapshots=()):
+def _coordinator(data=None, snapshots=(), bill_days=(), month_start=""):
     return SimpleNamespace(
         data=_data() if data is None else data,
         export_rate=0.15,
-        _acc=SimpleNamespace(monthly_snapshots=list(snapshots)),
+        _acc=SimpleNamespace(
+            monthly_snapshots=list(snapshots),
+            state=SimpleNamespace(
+                monthly_snapshots=list(snapshots),
+                bill_days=list(bill_days),
+                month_start_iso=month_start,
+            ),
+        ),
     )
 
 
@@ -229,6 +236,46 @@ class TestYearOnYear:
         assert result["last_year_same_month"]["import_cost"] == 40.0
         assert result["delta"]["import_cost"] == 10.0
         assert result["delta_pct"]["import_cost"] == 25.0
+
+
+    def test_part_month_is_set_against_the_same_days_last_year(self, tmp_path):
+        def row(day, kwh):
+            return {"date": day, "import_kwh": kwh, "import_cost_by_period": {"Day": kwh / 2}}
+
+        last_year = {
+            "period_start": "2026-01-01T00:00:00+00:00",
+            "import_kwh": 310.0,
+            "days": [row(f"2026-01-{day:02d}", 10.0) for day in range(1, 32)],
+        }
+        coordinator = _coordinator(
+            snapshots=[last_year] + [{}] * 11,
+            bill_days=[row("2027-01-01", 12.0), row("2027-01-02", 12.0)],
+            month_start="2027-01-01T00:00:00+00:00",
+        )
+        result = FakeHass([_entry(coordinator)], tmp_path).call("year_on_year_summary")
+        assert result["delta_basis"] == "same_days"
+        assert result["same_days"]["days"] == 2
+        assert result["delta"]["import_kwh"] == 4.0
+        assert result["delta_pct"]["import_kwh"] == 20.0
+        assert result["delta"]["import_cost"] == 2.0
+        assert result["last_year_same_month"]["import_kwh"] == 310.0
+
+    def test_a_day_missing_from_either_month_is_left_out_of_both(self, tmp_path):
+        last_year = {
+            "period_start": "2026-01-01",
+            "days": [{"date": "2026-01-02", "import_kwh": 5.0}],
+        }
+        coordinator = _coordinator(
+            snapshots=[last_year] + [{}] * 11,
+            bill_days=[
+                {"date": "2027-01-01", "import_kwh": 9.0},
+                {"date": "2027-01-02", "import_kwh": 7.0},
+            ],
+            month_start="2027-01-01",
+        )
+        result = FakeHass([_entry(coordinator)], tmp_path).call("year_on_year_summary")
+        assert result["same_days"]["days"] == 1
+        assert result["delta"]["import_kwh"] == 2.0
 
 
 class TestExportEnergyData:

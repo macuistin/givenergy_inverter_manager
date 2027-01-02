@@ -40,6 +40,7 @@ from .core.stored_dashboard import (
     ensure_writable,
 )
 from .core.tariff import BillBreakdown, EnergyAccumulator, TariffConfig, build_tariff
+from .core.year_on_year import delta, delta_pct, same_days
 from .dashboard import async_host_facts, build_dashboard
 from .logging import get_logger
 from .repairs import async_delete_dashboard_out_of_date_issue
@@ -51,6 +52,7 @@ from .stored_dashboard_options import (
 )
 
 if TYPE_CHECKING:
+    from .accumulation import AccumulationState
     from .coordinator import GivEnergyCoordinator
 
 # A service handler returns its response data, or None when the action has no response.
@@ -406,21 +408,6 @@ def _same_month_last_year(snapshot: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _delta(current: dict[str, Any], snapshot: dict[str, Any], key: str) -> float:
-    """Return how much *key* changed since the snapshot."""
-    curr_val = current.get(key, 0.0) or 0.0
-    prev_val = float(snapshot.get(key, 0.0) or 0.0)
-    return round(curr_val - prev_val, 4)
-
-
-def _delta_pct(current: dict[str, Any], snapshot: dict[str, Any], key: str) -> float | None:
-    """Return the percentage change of *key* since the snapshot, or None from a zero base."""
-    prev_val = float(snapshot.get(key, 0.0) or 0.0)
-    if prev_val == 0:
-        return None
-    return round((float(current.get(key, 0.0)) - prev_val) / prev_val * 100, 1)
-
-
 def _not_enough_history(available: int, current: dict[str, Any]) -> dict[str, Any]:
     """Return the response while fewer than twelve billing months are stored."""
     return {
@@ -436,20 +423,31 @@ def _not_enough_history(available: int, current: dict[str, Any]) -> dict[str, An
     }
 
 
-def _year_on_year(d: CoordinatorData, snapshots: list[dict[str, Any]]) -> dict[str, Any]:
-    """Compare this billing month with the same month one year ago."""
+def _year_on_year(d: CoordinatorData, state: AccumulationState) -> dict[str, Any]:
+    """Compare this billing month with the same month one year ago.
+
+    The deltas cover the same days of both months where the stored history has them.
+    """
+    snapshots = state.monthly_snapshots
     current = _current_month(d)
     if len(snapshots) < _MONTHS_NEEDED:
         return _not_enough_history(len(snapshots), current)
-    last_year = _same_month_last_year(snapshots[-_MONTHS_NEEDED])
-    return {
+    snapshot = snapshots[-_MONTHS_NEEDED]
+    last_year = _same_month_last_year(snapshot)
+    matched = same_days(state.bill_days, state.month_start_iso, snapshot)
+    now, then = (matched["current"], matched["last_year"]) if matched else (current, last_year)
+    response = {
         "snapshots_available": len(snapshots),
         "no_data": False,
         "current_month": current,
         "last_year_same_month": last_year,
-        "delta": {key: _delta(current, last_year, key) for key in _COMPARED_KEYS},
-        "delta_pct": {key: _delta_pct(current, last_year, key) for key in _COMPARED_KEYS},
+        "delta_basis": "same_days" if matched else "whole_month",
+        "delta": {key: delta(now, then, key) for key in _COMPARED_KEYS},
+        "delta_pct": {key: delta_pct(now, then, key) for key in _COMPARED_KEYS},
     }
+    if matched:
+        response["same_days"] = matched
+    return response
 
 
 def _make_year_on_year_handler(hass: HomeAssistant) -> _Handler:
@@ -460,8 +458,7 @@ def _make_year_on_year_handler(hass: HomeAssistant) -> _Handler:
         coordinator = primary_entry(hass).runtime_data
         if coordinator.data is None:
             return {}
-        snapshots: list[dict[str, Any]] = getattr(coordinator._acc, "monthly_snapshots", [])
-        return _year_on_year(coordinator.data, snapshots)
+        return _year_on_year(coordinator.data, coordinator._acc.state)
 
     return handle
 

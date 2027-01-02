@@ -100,3 +100,24 @@ def test_the_tables_are_filled_each_cycle():
         "No audit of the last bill period was recorded."
     )
     assert data.previous_bill_audit_period == ""
+
+
+def test_the_bill_table_sets_the_finished_days_against_a_year_ago():
+    coord = _coord()
+    state = coord._acc.state
+    state.month_start_iso = "2026-10-16T00:00:00+00:00"
+    day = {"import_cost_by_period": {"Day": 2.0}, "export_credit": 0.5}
+    state.bill_days = [{"date": "2026-10-16", **day}]
+    last_year = {
+        "period_start": "2025-10-16T00:00:00+00:00",
+        "days": [{"date": "2025-10-16", "import_cost_by_period": {"Day": 4.0}}],
+    }
+    state.monthly_snapshots = [last_year] + [{}] * 11
+    data = CoordinatorData()
+
+    coord._attach_bill_audit(data, coord._effective_cfg(), datetime(2026, 10, 20, 12, 0))
+
+    assert (
+        "you paid €1.50 over the finished day of this period and €4.00 over the same "
+        "a year ago: €2.50 less." in data.bill_audit_bill_table
+    )

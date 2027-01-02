@@ -2304,19 +2304,7 @@ class GivEnergyCoordinator(DataUpdateCoordinator[CoordinatorData]):
         state = self._acc.state
         tariff = build_tariff(tariff_in_force(cfg, now.date()))
         symbol = CURRENCIES.get(cfg.get(CONF_CURRENCY, DEFAULT_CURRENCY), DEFAULT_CURRENCY_SYMBOL)
-        days_in = tariff.days_in_current_bill_period(now)
-        period = running_period(
-            RunningPeriod(
-                state.bill_days,
-                state.month,
-                state.today,
-                now.date(),
-                tariff,
-                symbol,
-                days_in,
-                days_in + tariff.days_remaining_in_bill_period(now),
-            )
-        )
+        period = running_period(RunningPeriod.of(state, tariff, symbol, now))
         data.bill_audit_state, data.bill_audit_html = build_bill_audit(period)
         data.bill_audit_bill_table = bill_table(period)
         data.bill_audit_days_table = days_table(period)

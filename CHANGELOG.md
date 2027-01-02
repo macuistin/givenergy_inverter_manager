@@ -6,6 +6,7 @@ What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP
 
 **Added**
 
+- The bill table on the dashboard says what the finished days of this bill period cost for energy against the same days a year ago, once a year of daily history is held.
 - More plans can be chosen from the list. A plan with weekend or seasonal rates, or with a charge
   or tax the settings have no field for, is kept whole and priced day by day, with everything
   included in the price.
@@ -22,6 +23,7 @@ What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP
   to: plans that price only the network or only the supply, plans closed to new customers, and,
   when your tariff came from the list, plans sold only in another region. Where no plan is left to
   compare, the search says so and Tariff Rank reads unknown.
+- The year-on-year action compared the bill period so far with the whole of last year's period, so the change looked far too good part way through. It now compares the same days of both where the daily history has them, and says which it did in `delta_basis`.
 
 **Upgrading**
 
