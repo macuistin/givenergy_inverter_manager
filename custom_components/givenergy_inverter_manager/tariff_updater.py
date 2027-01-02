@@ -51,11 +51,11 @@ async def _read_decision(
     if where[2] not in listed:
         return await _follow_successor(store, cfg, today) or ended(record)
     try:
-        definition = await store.async_definition(*where, today, area=record["area"])
+        plan = await store.async_plan(*where, today, area=record["area"])
     except STORE_ERRORS as err:
         _LOG.debug("The followed tariff could not be read: %s", err)
         return None
-    return decide(record, definition, cfg, int(cfg.get(CONF_BILL_START_DAY, 1)))
+    return decide(record, plan, cfg, int(cfg.get(CONF_BILL_START_DAY, 1)))
 
 
 MAX_HOPS = 5  # plans followed from the ended one, so a loop in the store cannot run on
@@ -84,9 +84,9 @@ async def _follow_successor(
             if len(areas) != 1:  # a plan sold in several areas needs the household to choose
                 return None
             area = next(iter(areas))
-            definition = await store.async_definition(country, *target, today, area=area)
+            plan = await store.async_plan(country, *target, today, area=area)
             picked = {"provider": target[0], "tariff": target[1], "area": area}
-            return moved(record, picked, definition, cfg, int(cfg.get(CONF_BILL_START_DAY, 1)))
+            return moved(record, picked, plan, cfg, int(cfg.get(CONF_BILL_START_DAY, 1)))
     except STORE_ERRORS as err:
         _LOG.debug("The plan that took over could not be read: %s", err)
     return None

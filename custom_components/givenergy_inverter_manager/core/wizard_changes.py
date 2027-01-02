@@ -55,6 +55,7 @@ from ..const import (
     CONF_SHADOW_TARIFFS,
     CONF_STANDING_CHARGE,
     CONF_TARIFF_CHANGES,
+    CONF_TARIFF_PLAN,
     CONF_TARIFF_REVIEWED_ON,
     CONF_TARIFF_SOURCE,
     CONF_VAT_INCLUDED,
@@ -82,6 +83,7 @@ LABELS: dict[str, str] = {
     CONF_VAT_RATE: "VAT",
     CONF_VAT_INCLUDED: "Prices include VAT",
     CONF_TARIFF_SOURCE: "Tariff source",
+    CONF_TARIFF_PLAN: "Tariff plan priced by day",
     CONF_DISCOUNT_RATE: "Supplier discount",
     CONF_TARIFF_CHANGES: "Scheduled rate changes (start dates)",
     CONF_TARIFF_REVIEWED_ON: "Tariff last confirmed",
@@ -196,6 +198,10 @@ def show(key: str, value: Any) -> str:
     return f"{value}{_UNITS.get(key, '')}"
 
 
+def _kept_plan(value: Any) -> str:
+    return "yes" if value else "no"
+
+
 _SPECIAL_SHOWS: dict[str, Callable[[Any], str]] = {
     CONF_CARS: _cars,
     CONF_SHADOW_TARIFFS: _shadow_tariffs,
@@ -204,6 +210,7 @@ _SPECIAL_SHOWS: dict[str, Callable[[Any], str]] = {
     CONF_RATE_PERIODS: _periods,
     CONF_TARIFF_CHANGES: _changes,
     CONF_TARIFF_SOURCE: source_text,
+    CONF_TARIFF_PLAN: _kept_plan,
 }
 
 

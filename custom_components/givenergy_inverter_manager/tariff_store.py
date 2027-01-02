@@ -34,6 +34,7 @@ from utility_tariffs_lib.tariffstore import (
 )
 
 from .const import DEFAULT_TARIFF_STORE_URL, DOMAIN
+from .core.wizard_store import StorePlan
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -137,12 +138,25 @@ class TariffStoreAccess:
         export: str | None = None,
     ) -> TariffDefinition:
         """The checked, parsed definition of one area of a tariff on a day."""
+        plan = await self.async_plan(country, provider, tariff, on, area=area, export=export)
+        return plan.definition
+
+    async def async_plan(  # noqa: PLR0913
+        self,
+        country: str,
+        provider: str,
+        tariff: str,
+        on: date,
+        area: str = "all",
+        export: str | None = None,
+    ) -> StorePlan:
+        """One area of a tariff on a day: the engine's document and its checked, parsed form."""
         document = await self._run(
             lambda: self._store.definition(
                 country, provider, tariff, on, area=area, export=export
             )
         )
-        return parse_definition(document)
+        return StorePlan(document, parse_definition(document), on)
 
 
 __all__ = ["StoreError", "TariffStoreAccess"]

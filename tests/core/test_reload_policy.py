@@ -62,6 +62,7 @@ KEY_TABLE: dict[str, tuple[object, object, Effect]] = {
     "vat_rate": (9.0, 13.5, LIVE),
     "vat_included": (False, True, LIVE),
     "tariff_source": (None, {"kind": "store"}, LIVE),
+    "tariff_plan": (None, {"document": {}, "picked_on": "2026-01-01"}, LIVE),
     "discount_rate": (5.5, 6.0, LIVE),
     "bill_start_day": (1, 16, LIVE),
     "tariff_changes": (

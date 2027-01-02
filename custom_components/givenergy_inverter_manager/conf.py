@@ -42,6 +42,8 @@ CONF_VAT_INCLUDED = "vat_included"
 # Where the saved tariff came from: a dict with the store country, supplier, plan, area and the
 # revision's start date. Absent means it was typed in. The rate keys stay the working copy.
 CONF_TARIFF_SOURCE = "tariff_source"
+# A store plan the rate options cannot hold, kept whole and priced day by day (core/plan_day.py).
+CONF_TARIFF_PLAN = "tariff_plan"
 CONF_CURRENCY = "currency"  # symbol used in cost sensor units
 # Dated rate changes: a list of dicts, each an "effective" date (YYYY-MM-DD) plus a full set of
 # the TARIFF_RATE_KEYS values. The latest change on or before today replaces those saved values.
