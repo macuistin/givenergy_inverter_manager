@@ -86,6 +86,8 @@ What a dated change covers and does not cover:
 
 - Choose how far back to look: a number of whole bills of your tariff, or a number of weeks ending yesterday. The history only holds the days since the integration started saving it, and the results page says how many days of the period it holds.
 - A plan is compared when it has no areas, or has the area of your tariff. A plan for another area only, or one that cannot be read, is left out and counted.
+- Plans that price only the network or only the supply, and plans closed to new customers, are left out and counted. If your own plan from the list prices only part of a bill, nothing is compared.
+- When your tariff came from the list, plans sold only in another region are left out. If you typed your rates in, your region is not known and no plan is left out for it.
 - A plan that lists no export price is priced with the export rate you type on the first page.
 - The results say where your plan ranks. In the top 3 it says so. Otherwise it gives your rank out of all the plans compared, and how far you are from the cheapest.
 - The figures are a re-pricing of past usage, not a forecast. Prices change, and so does your usage.

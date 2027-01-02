@@ -100,3 +100,12 @@ async def test_no_country_means_no_ranking() -> None:
     ranker = _ranker(_history())
     ranker._hass.config = SimpleNamespace(country=None)  # type: ignore[attr-defined]
     assert await ranker.async_refresh(TODAY, "Europe/Dublin") is None
+
+
+@pytest.mark.asyncio
+async def test_nothing_to_compare_clears_the_ranking(monkeypatch: pytest.MonkeyPatch) -> None:
+    ranker = _ranker(_history())
+    assert await ranker.async_refresh(TODAY, "Europe/Dublin") is not None
+    monkeypatch.setattr(Store, "NOT_OFFERED", ("flat", "regional", "other", "broken", "mine"))
+    assert await ranker.async_refresh(TODAY, "Europe/Dublin") is None
+    assert ranker.ranking is None

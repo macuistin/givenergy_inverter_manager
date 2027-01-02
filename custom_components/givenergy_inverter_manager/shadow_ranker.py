@@ -1,11 +1,11 @@
 """
 shadow_ranker.py - keeps the ranking of every store plan against the current tariff up to date.
 
-Once at start-up and once a day, shortly after the day's usage is final, every plan of the current
-tariff's country and area is priced over the last whole bill (`lib/tariffranking`) and the
-ranking is kept for the sensors and the dashboard. It re-prices measured usage and writes nothing,
-and it never changes the active tariff. A store that cannot be read, or too little history, leaves
-the last ranking in place.
+Once at start-up and once a day, shortly after the day's usage is final, every comparable plan of
+the current tariff's country and area is priced over the last whole bill (`lib/tariffranking`)
+and the ranking is kept for the sensors and the dashboard. It re-prices measured usage and writes
+nothing, and it never changes the active tariff. A store that cannot be read, or too little
+history, leaves the last ranking in place.
 """
 
 from __future__ import annotations
@@ -62,6 +62,9 @@ class ShadowRanker:
         except READ_ERRORS as err:
             _LOG.debug("The plan ranking could not read the store: %s", err)
             return None
+        if found.withheld:
+            self.ranking = None  # "cheapest of 1" would say nothing
+            return None
         return await self._rank(cfg, found, (history, through, tz))
 
     async def _rank(
@@ -76,7 +79,7 @@ class ShadowRanker:
             search, Usage(history, spans), current, others
         )
         assumed = sum(1 for c in others if needs_export_rate(c.definition))
-        left_out = found.other_area + found.unreadable + result.skipped
+        left_out = found.other_area + found.not_offered + found.unreadable + result.skipped
         self.ranking = summarise(result, left_out, assumed)
         return self.ranking
 

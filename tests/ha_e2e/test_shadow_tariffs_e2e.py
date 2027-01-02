@@ -214,7 +214,7 @@ async def test_a_cheaper_plan_is_searched_for_and_added(hass, loaded_entry, monk
     assert "tariff_source" not in loaded_entry.options  # the active tariff is untouched
 
 
-async def _search_form(hass, loaded_entry, monkeypatch, tmp_path, files=None):
+async def _search_form(hass, loaded_entry, monkeypatch, tmp_path, files=None, **plan):
     from utility_tariffs_lib.tariffstore import (
         AsyncFolderCache,
         AsyncStore,
@@ -226,7 +226,7 @@ async def _search_form(hass, loaded_entry, monkeypatch, tmp_path, files=None):
     from tests.support.building import build_store
     from tests.support.store_fixtures import async_reader, flat, write_store
 
-    folder = write_store(tmp_path, {"p/plan/1.json": flat(start="2026-01-01")})
+    folder = write_store(tmp_path, {"p/plan/1.json": flat(start="2026-01-01", **plan)})
     build_store(folder)
     reader = async_reader(files or folder_reader(folder))
     store = AsyncStore(reader, AsyncFolderCache(tmp_path / "cache"))
@@ -320,3 +320,11 @@ def test_the_ranking_lists_the_best_and_always_the_current_plan() -> None:
     assert len(lines) == 11
     assert lines[0].startswith("1. Plan 1")
     assert lines[-1] == "15. Plan 15: €150.00 (your plan)"
+
+
+async def test_a_search_with_no_plan_to_compare_says_so(hass, loaded_entry, monkeypatch, tmp_path):
+    from wizard_support import submit
+
+    result = await _search_form(hass, loaded_entry, monkeypatch, tmp_path, closed_to_new=True)
+    result = await submit(manager(hass), result, unit="weeks", count=2, export_rate=0.1)
+    assert result["errors"] == {"base": "search_nothing"}
