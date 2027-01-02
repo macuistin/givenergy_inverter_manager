@@ -10,6 +10,12 @@ const dot = (x, y, r, colour) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c
 const line = (d, colour) => `<path d="${d}"${colour ? ` stroke="${colour}"` : ""}/>`;
 
 const SHAPES = {
+  // A socket, for the devices that plug into it.
+  devices:
+    fill("M6 5H26V27H6Z", `${SKY}55`) +
+    line("M6 5H26V27H6Z") +
+    dot(12, 16, 2, GRID) +
+    dot(20, 16, 2, GRID),
   // A house with power running through it.
   "power-flow":
     fill("M6 14L16 6L26 14V27H6Z", `${SKY}55`) +

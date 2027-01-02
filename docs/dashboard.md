@@ -180,7 +180,7 @@ The five tabs come in two looks:
 
 To choose, run `update_dashboard` with `look: classic` or `look: cards`. The integration remembers the choice. On the strategy dashboard, add `look: classic` under `strategy:`.
 
-Shadow tariffs is the same standard view in both looks. Settings, Hot water and EV charger are drawn by the card in the card look. The card has a button to each.
+Shadow tariffs is the same standard view in both looks. Settings, Hot water, EV charger and Devices are drawn by the card in the card look. The card has a button to each. Devices exists only in the card look.
 
 ## The card
 
@@ -219,6 +219,16 @@ At the top of every tab:
 In the hour by hour bars, energy that went from the grid into the battery is shown faded and is not counted as running your home. It comes from the **Grid to Battery Today** counter. Without that counter, import above what the house used in an hour is counted as going into the battery.
 
 The charts of daily and hourly figures read long-term statistics, so they fill in over the first hour and days. A tap on a bar shows its figure.
+
+### Pop-ups and chart values
+
+In the card look, Hot water and EV charger open as pop-ups over the page you are on. Close one with the cross, the Escape key or a tap outside it. Tap or point at a line chart to read every line's value at that time.
+
+### Devices
+
+The **Devices** page shows what each device cost today, over the last 7 days or this bill period, and how much of that energy came from solar, the battery and the grid. Each half hour a device gets the same mix as the whole home. **Everything else** is the rest of the home. The figures are energy only: standing charges are not shared between devices.
+
+The devices are the Energy dashboard's list of individual devices. Administrators can add or leave out a device there, and hide a sensor that repeats another. Sensors belonging to the inverter are left out, as they are the home itself. A device needs an energy sensor with statistics. A change in the list shows on the Energy dashboard too.
 
 ## Layout
 

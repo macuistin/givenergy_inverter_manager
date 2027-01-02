@@ -13,7 +13,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from ..const import DASHBOARD_LOOK_CARDS, DASHBOARD_LOOK_CLASSIC
-from .card_views import card_page, card_tabs
+from .card_views import card_page, card_tabs, devices_page
 from .hacs import async_lovelace_resource_urls
 from .registry import HostFacts, async_admin_user_ids
 from .views import SUB_EV, SUB_IMMERSION, SUB_SETTINGS, TAB_VIEWS, Builder
@@ -92,7 +92,7 @@ def _generate(
     subviews = builder.build_subviews()
     if facts.look == DASHBOARD_LOOK_CARDS:
         tabs = card_tabs(builder)
-        subviews = [_card_look(builder, view) for view in subviews]
+        subviews = [*(_card_look(builder, view) for view in subviews), devices_page(builder)]
     else:
         tabs = [spec.build(builder) for spec in TAB_VIEWS]
     return {"views": [view for view in tabs + subviews if view.get("sections", view.get("cards"))]}

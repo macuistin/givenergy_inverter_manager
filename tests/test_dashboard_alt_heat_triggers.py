@@ -113,17 +113,17 @@ class TestTheBannerText:
         assert "heat pump" in text
         assert "for 07:00" in text
         assert "about 90 minutes" in text
-        assert "lower limit" not in text
+        assert "water is low" not in text
 
     def test_the_low_water_line_keeps_a_capitalised_label(self):
         text = self._text("idle", "start_now")
         assert "Start the HP now" in text
-        assert "lower limit" in text
+        assert "water is low" in text
 
     def test_both_lines_show_when_both_are_on(self):
         text = self._text("start_now", "start_now")
         assert "on time" in text
-        assert "lower limit" in text
+        assert "water is low" in text
 
 
 class TestTheTiles:

@@ -19,3 +19,5 @@ ruff>=0.17.8,<0.18
 mypy>=2.5.0,<3
 # The tariff libraries, at the commit the manifest pins.
 utility-tariffs-lib==0.26.1
+utility-devices-lib==0.1.0
+utility-ha-lib==0.1.0
