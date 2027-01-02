@@ -161,7 +161,7 @@ def alt_heat_banner_template(ready_by: str, low_water: str) -> str:
         )
         + line(
             low_water,
-            "The water is close to its lower limit. Start the {{ word }} now so the immersion "
+            "The water is low. Start the {{ word }} now so the immersion "
             "does not have to.",
         )
     )
