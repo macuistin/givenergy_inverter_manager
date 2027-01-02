@@ -73,6 +73,7 @@
       "export_earnings": 12.5,
       "self_sufficiency_pct": 50.0
     },
+    "delta_basis": "whole_month",
     "delta": {
       "solar_kwh": 50.0,
       "import_kwh": 25.0,

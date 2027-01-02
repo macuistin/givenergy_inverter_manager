@@ -111,10 +111,12 @@ response_variable: yoy
 
 While fewer than 12 snapshots exist, the response has `no_data: true`, `snapshots_available`, `snapshots_needed` (12), a `message`, and `current_month`.
 
-With 12 or more, the response has `no_data: false`, `snapshots_available`, `current_month`, `last_year_same_month`, `delta` and `delta_pct`.
+With 12 or more, the response has `no_data: false`, `snapshots_available`, `current_month`, `last_year_same_month`, `delta_basis`, `delta`, `delta_pct` and, where the daily history allows, `same_days`.
 
 - `current_month` and `last_year_same_month` hold `solar_kwh`, `import_kwh`, `export_kwh`, `import_cost`, `export_earnings` and `self_sufficiency_pct`.
 - `delta` and `delta_pct` cover the first five of those. `delta_pct` is empty where last year's value was 0.
+- With `delta_basis: same_days`, the deltas cover only the finished days that both periods recorded, counted from the start of each. `same_days` holds `days` (how many) and the `current` and `last_year` totals of them. Today is not included. On the first day of a period `days` is 0.
+- With `delta_basis: whole_month`, last year's period keeps no daily rows, so the deltas set this period so far against the whole of last year's.
 - For the current month, `self_sufficiency_pct` is the share of house kWh that was not drawn from the grid, with grid energy stored in the battery left out of the import. For last year it is solar kWh divided by house kWh, a simpler measure, so the two are not directly comparable.
 
 ## export_energy_data

@@ -2,6 +2,12 @@
 
 What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP.md).
 
+## Unreleased
+
+**Fixes**
+
+- The year-on-year action compared the bill period so far with the whole of last year's period, so the change looked far too good part way through. It now compares the same days of both where the daily history has them, and says which it did in `delta_basis`.
+
 ## v0.30.0
 
 This release redesigns the Hot water and EV charger pages on the new dashboard. A stored dashboard keeps its old pages until you submit the **out of date** repair. Restart Home Assistant after the upgrade.
