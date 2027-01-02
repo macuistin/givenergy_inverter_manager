@@ -871,7 +871,7 @@
       },
       "shadow_search_results": {
         "title": "Plans compared",
-        "description": "{rank_line}\n\nPriced over {window}. The history holds {recorded}. {left_out} plans were left out because they are for another area or could not be read.\n\n{ranking}\n\nThe figures are the total bill over that period, and the change from yours. Add a plan below to follow it as a shadow tariff. Your own tariff stays as it is.",
+        "description": "{rank_line}\n\nPriced over {window}. The history holds {recorded}. {left_out} plans were left out because they are for another area or region, price only part of a bill, are closed to new customers or could not be read.\n\n{ranking}\n\nThe figures are the total bill over that period, and the change from yours. Add a plan below to follow it as a shadow tariff. Your own tariff stays as it is.",
         "data": {
           "plan": "Add as a shadow tariff"
         },
@@ -897,6 +897,7 @@
       "shadow_name_duplicate": "Another shadow tariff already has that name. Choose a different one.",
       "search_window": "Choose between 1 and 24 bills, or between 1 and 104 weeks.",
       "search_store": "The tariff list could not be read. Try again later.",
+      "search_nothing": "The list has no plan that can be compared with yours. Plans that price only part of a bill or take no new customers are left out.",
       "search_cannot_hold": "The saved rates cannot hold that plan, so it cannot be a shadow tariff yet."
     }
   },

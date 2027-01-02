@@ -11,12 +11,27 @@ What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP
   or tax the settings have no field for, is kept whole and priced day by day, with everything
   included in the price.
 
+**Changed**
+
+- The list of plans is now read from the tariff service first. While the service cannot be reached,
+  a saved copy less than a week old is used, and then the public copy on GitHub. The public copy
+  will be removed in a later release.
+
 **Fixes**
 
+- **Find a cheaper plan** and the daily **Tariff Rank** no longer rank plans you could not switch
+  to: plans that price only the network or only the supply, plans closed to new customers, and,
+  when your tariff came from the list, plans sold only in another region. Where no plan is left to
+  compare, the search says so and Tariff Rank reads unknown.
 - The year-on-year action compared the bill period so far with the whole of last year's period, so the change looked far too good part way through. It now compares the same days of both where the daily history has them, and says which it did in `delta_basis`.
 
 **Upgrading**
 
+- Requests to the tariff service carry an anonymous ID for your install and the versions of the
+  integration and its tariff library, and the service records the country, region and network. No
+  usage or settings are sent. See the tariff page of the documentation.
+- The integration now needs version 0.26.1 of its tariff library. Home Assistant installs it. If
+  the old one is still in memory after the upgrade, the public copy is read until you restart.
 - Nothing changes for a tariff already saved. To use such a plan, choose it under **Configure**,
   then **Tariff**, then **Tariff source**. An older version of the integration that you go back to
   keeps the rates of the day you chose the plan.

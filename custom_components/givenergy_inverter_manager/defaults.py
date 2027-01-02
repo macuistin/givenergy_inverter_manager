@@ -29,6 +29,10 @@ DEFAULT_EV_START_TIME = "23:00"
 DEFAULT_EV_END_TIME = "09:00"
 DEFAULT_EV_HOLD_BATTERY = True
 DEFAULT_VAT_RATE = 9.0  # % (Irish domestic electricity)
+# The service that is asked for a store file first, and where it serves the files from. Both https.
+# With either left empty the integration reads the store alone.
+DEFAULT_TARIFF_SERVICE_URL = "https://ha.powercompare.org"
+DEFAULT_TARIFF_FILES_URL = "https://ha-files.powercompare.org"
 # Where the open tariff store is read from: the raw files of its main branch, over https.
 DEFAULT_TARIFF_STORE_URL = (
     "https://raw.githubusercontent.com/macuistin/utility-tariff-data/main/tariffs/electricity"

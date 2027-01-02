@@ -24,6 +24,19 @@ class FakeStore:
         ("b", "mine"): {"all": "Everywhere"},
     }
 
+    PART: str | None = None  # the part of a bill the current plan prices
+    REGIONS: tuple[str, ...] = ()
+    NOT_OFFERED: tuple[str, ...] = ()
+    asked: tuple[str, ...] | None = None
+
+    async def async_limits(self, country: str, provider: str, tariff: str):  # type: ignore[no-untyped-def]
+        return self.REGIONS, self.PART
+
+    async def async_comparable(self, country, provider, on, regions):  # type: ignore[no-untyped-def]
+        self.asked = regions
+        listed = await self.async_tariffs(country, provider, on)
+        return {t: name for t, name in listed.items() if t not in self.NOT_OFFERED}
+
     async def async_providers(self, country: str) -> dict[str, str]:
         return {"a": "A", "b": "B"}
 
@@ -59,3 +72,32 @@ async def test_without_a_source_only_plans_with_no_area_are_included() -> None:
     found = await gather(FakeStore(), "IE", ON, None)
     assert sorted(found.places) == ["a/flat/all", "b/mine/all"]
     assert found.other_area == 2
+
+
+MINE = {"provider": "b", "tariff": "mine", "area": "all"}
+
+
+@pytest.mark.asyncio
+async def test_a_plan_that_cannot_be_compared_is_counted_and_left_out() -> None:
+    store = FakeStore()
+    store.NOT_OFFERED, store.REGIONS = ("flat",), ("US-CA",)
+    found = await gather(store, "US", ON, MINE)
+    assert "a/flat/all" not in found.places
+    assert found.not_offered == 1
+    assert store.asked == ("US-CA",)  # the regions of the current plan
+
+
+@pytest.mark.asyncio
+async def test_rates_typed_by_hand_name_no_region() -> None:
+    store = FakeStore()
+    store.REGIONS = ("US-CA",)
+    await gather(store, "US", ON, None)
+    assert store.asked == ()
+
+
+@pytest.mark.asyncio
+async def test_a_current_plan_that_prices_part_of_a_bill_has_nothing_to_compare() -> None:
+    store = FakeStore()
+    store.PART = "supply"
+    found = await gather(store, "NO", ON, MINE)
+    assert found.candidates == [] and found.withheld

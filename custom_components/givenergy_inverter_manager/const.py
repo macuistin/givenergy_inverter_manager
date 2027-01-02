@@ -125,6 +125,8 @@ from .defaults import (
     DEFAULT_RATE_PERIODS,
     DEFAULT_SKIP_CHARGE_SOC_THRESHOLD,
     DEFAULT_STANDING_CHARGE,
+    DEFAULT_TARIFF_FILES_URL,
+    DEFAULT_TARIFF_SERVICE_URL,
     DEFAULT_TARIFF_STORE_URL,
     DEFAULT_VAT_INCLUDED,
     DEFAULT_VAT_RATE,
@@ -240,7 +242,7 @@ from .tuning import (
 )
 
 DOMAIN = "givenergy_inverter_manager"
-INTEGRATION_VERSION = "0.30.0"  # keep in sync with manifest.json
+INTEGRATION_VERSION = "0.31.0b1"  # keep in sync with manifest.json
 NAME = "GivEnergy Inverter Manager"
 DEVICE_MANUFACTURER = "macuistin"  # shown on the device page; GivEnergy does not make this
 
@@ -512,6 +514,8 @@ __all__ = [
     "DEFAULT_RATE_PERIODS",
     "DEFAULT_SKIP_CHARGE_SOC_THRESHOLD",
     "DEFAULT_STANDING_CHARGE",
+    "DEFAULT_TARIFF_FILES_URL",
+    "DEFAULT_TARIFF_SERVICE_URL",
     "DEFAULT_TARIFF_STORE_URL",
     "DEFAULT_VAT_INCLUDED",
     "DEFAULT_VAT_RATE",
