@@ -465,8 +465,8 @@ export class GivEnergyManagerCard extends HTMLElement {
   }
 
   _go(path) {
-    const key = Object.keys(DEVICE_PAGES).find((page) => this._config.paths[page] === path);
-    if (key && key !== this._config.page) return this._openPopup(key);
+    // A device page is named by its view's path. The keys of `paths` are the card's own names.
+    if (DEVICE_PAGES[path] && path !== this._config.page) return this._openPopup(path);
     this._closePopup();
     const base = window.location.pathname.split("/")[1];
     window.history.pushState(null, "", `/${base}/${path}`);

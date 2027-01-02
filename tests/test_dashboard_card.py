@@ -139,7 +139,7 @@ const car = {
   now: new Date(2026, 0, 10, 19, 0), paths: {}, symbol: "€",
 };
 const charger = (word) => evPage({ ...car, hass: { states: { "sensor.ev": state(word), "switch.now": state("off"), "switch.pause": state("off") } } });
-const { needs } = await import("./card.js");
+const { needs, GivEnergyManagerCard } = await import("./card.js");
 const { homeDevicesPage } = await import("./home_devices.js");
 const { lines } = await import("./charts.js");
 const use = (cost) => ({ kwh: 2, cost, sources: [{ from: "grid_cheap", kwh: 2, cost }] });
@@ -215,6 +215,13 @@ const out = {
     hass: { states: { "sensor.outlook": state("1.09", { table: OUTLOOK }) } },
   }),
 };
+// A press on each page's button, as the dashboard names the paths.
+out.opened = ["immersion", "ev-charger"].map((path) => {
+  let opened = null;
+  const card = { _config: { page: "power-flow", paths: { immersion: "immersion", ev: "ev-charger" } }, _openPopup: (page) => { opened = page; }, _closePopup() {} };
+  GivEnergyManagerCard.prototype._go.call(card, path);
+  return opened;
+});
 console.log(JSON.stringify(out));
 """
 
@@ -355,3 +362,7 @@ def test_the_heating_banner_says_when_the_water_is_below_its_limit(script):
         "The water is at 25 °C, below its lower limit of 45 °C.",
         "The water is close to its lower limit.",
     ]
+
+
+def test_hot_water_and_ev_charger_both_open_as_pop_ups(script):
+    assert script["opened"] == ["immersion", "ev-charger"]
