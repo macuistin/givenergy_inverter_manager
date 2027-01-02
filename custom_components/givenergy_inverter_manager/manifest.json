@@ -27,5 +27,5 @@
     "utility-devices-lib>=0.1.0,<1.0",
     "utility-ha-lib>=0.1.0,<1.0"
   ],
-  "version": "0.31.0"
+  "version": "1.0.0"
 }

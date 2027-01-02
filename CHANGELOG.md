@@ -2,9 +2,9 @@
 
 What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP.md).
 
-## v0.31.0
+## v1.0.0
 
-This release adds a Devices page to the new dashboard and offers more plans to choose from. A stored
+The first 1.0 release. It adds a Devices page to the new dashboard and offers more plans to choose from. A stored
 dashboard keeps its old pages until you submit the **out of date** repair. Restart Home Assistant
 after the upgrade.
 
