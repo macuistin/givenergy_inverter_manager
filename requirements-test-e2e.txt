@@ -13,4 +13,4 @@ pytest-homeassistant-custom-component==0.13.375
 # newest, which can break the plugin. A test checks it matches. Bump it with the plugin.
 habluetooth==7.1.2
 # The tariff libraries, at the commit the manifest pins.
-utility-tariffs-lib==0.15.0
+utility-tariffs-lib==0.26.1
