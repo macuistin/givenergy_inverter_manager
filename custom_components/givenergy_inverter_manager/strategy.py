@@ -72,6 +72,8 @@ CARD_FILES = frozenset(
         "card.js",
         "charts.js",
         "data.js",
+        "device_choose.js",
+        "device_detail.js",
         "devices.js",
         "home_devices.js",
         "icons.js",

@@ -190,4 +190,8 @@ STATE_MAX_LENGTH = 255
 
 # ── Device costs ──────────────────────────────────────────────────────────────
 DEVICE_MAX_KWH_PER_HOUR = 100.0  # more than this in an hour is a jump in a meter, not use
-DEVICE_POOL_WARMUP_DAYS = 14  # days read before a range, to know what the battery's energy cost
+DEVICE_POOL_WARMUP_DAYS = 14
+# Home Assistant keeps the five-minute statistics this long unless told otherwise.
+DEVICE_RUN_DAYS = 10
+# A week to compare with the four before it.
+DEVICE_HABIT_DAYS = 36  # days read before a range, to know what the battery's energy cost

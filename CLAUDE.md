@@ -33,7 +33,7 @@ inside it.
 | `sensor.py`, `sensor_descriptions/` | One entity class and the description table, split by theme |
 | `optional_devices.py`, `core/devices.py`, `discovery/` | The EV charger (`lib/ev/discover.py`: Zappi, GivEnergy charger and others), immersion switch and immersion sensor may be absent or added later. `discovery/forecast.py` finds the forecast. The EV charger and immersion entities sit on their own devices (`DeviceGroup`, `entity.py`) |
 | `controls.py` | The tuning controls: switches and numbers, each owning one option key. A control for an optional device is added with that device (`control_switches_of`, `control_numbers`) |
-| `dashboard/`, `strategy.py`, `frontend/card/` | The dashboard builder, the Lovelace strategy that serves it, and the card that draws the tabs. The Devices page is `device_commands.py` and `core/device_book.py`, on `utility_devices_lib` and `utility_ha_lib` (built in `macuistin/utility-tariffs`) |
+| `dashboard/`, `strategy.py`, `frontend/card/` | The dashboard builder, the Lovelace strategy that serves it, and the card that draws the tabs. The Devices page is the `device_*.py` files and `core/device_*.py`, on `utility_devices_lib` and `utility_ha_lib` (built in `macuistin/utility-tariffs`) |
 | `repairs.py`, `repair_flows.py`, `services.py` | Repair issues and their fix flows, service actions. `stored_dashboard_repair.py` checks the dashboard `update_dashboard` keeps current. `active_repairs.py` reads the open ones for the Active Repairs sensor |
 
 ## Architecture rules

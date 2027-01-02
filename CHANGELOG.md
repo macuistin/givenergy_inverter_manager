@@ -9,6 +9,11 @@ What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP
 - A **Devices** page on the new dashboard. It shows what each device cost today, over 7 days or this
   bill, and how much of that came from solar, the battery and the grid. Administrators choose the
   devices there. The list is the Energy dashboard's own list of devices.
+- Each device on the Devices page opens to show what powered it, when it runs, its last runs and
+  advice on using less or paying less. A car charger shows what each car took. A card lists what
+  your devices could save.
+- **Choose devices** is a screen of its own. Say what each device is, pick the sensors shown with
+  it, add cars to a charger and mark a device that is measured inside another.
 - On the new dashboard, Hot water and EV charger open as pop-ups over the page you are on.
 - On the new dashboard, tap a line chart to read every value at that moment.
 - The bill table on the dashboard says what the finished days of this bill period cost for energy against the same days a year ago, once a year of daily history is held.

@@ -9,6 +9,8 @@ from datetime import timedelta
 
 import pytest
 from homeassistant.components.energy.data import async_get_manager
+from homeassistant.components.recorder import get_instance
+from homeassistant.components.recorder.db_schema import StatisticsShortTerm
 from homeassistant.components.recorder.models import StatisticData, StatisticMeanType
 from homeassistant.components.recorder.statistics import async_import_statistics
 from homeassistant.helpers import device_registry as dr
@@ -27,6 +29,7 @@ from custom_components.givenergy_inverter_manager.device_commands import (
     inverter_meters,
 )
 
+TANK = "sensor.tank_temperature"
 WASHER = "sensor.washer_energy"
 
 
@@ -51,8 +54,8 @@ async def washer(hass, loaded_entry):
     )
 
 
-async def _ask(client, number, kind, **fields):
-    await client.send_json({"id": number, "type": f"{DOMAIN}/{kind}", **fields})
+async def _ask(client, number, command, **fields):
+    await client.send_json({"id": number, "type": f"{DOMAIN}/{command}", **fields})
     response = await client.receive_json()
     assert response["success"], response
     return response["result"]
@@ -263,3 +266,131 @@ async def test_a_counter_reset_is_left_out(hass, loaded_entry, washer):
 
     assert list(found[WASHER].values()) == [pytest.approx(1.0)]
     assert await device_hours(hass, [], hour, dt_util.utcnow()) == {}
+
+
+async def test_a_device_says_what_it_is_and_can_be_changed(
+    hass, loaded_entry, washer, hass_ws_client
+):
+    client = await hass_ws_client(hass)
+    await _ask(client, 1, "devices_change", change="take", device=WASHER)
+    listed = await _ask(client, 2, "devices_list")
+
+    (sensor,) = [s for g in listed["groups"] for s in g["sensors"] if s["id"] == WASHER]
+    assert sensor["look"]["kind"] == "washer"
+    assert listed["kinds"]["washer"]["awake"] is True
+
+    number = 3
+    for fields in (
+        {"change": "kind", "kind": "dryer"},
+        {"change": "awake", "awake": ["08:00", "20:00"]},
+        {"change": "reading", "role": "power", "entity": ""},
+    ):
+        listed = await _ask(client, number, "devices_change", device=WASHER, **fields)
+        number += 1
+
+    (sensor,) = [s for g in listed["groups"] for s in g["sensors"] if s["id"] == WASHER]
+    assert sensor["look"]["kind"] == "dryer"
+    assert sensor["look"]["awake"] == ["08:00", "20:00"]
+
+
+async def test_an_opened_device_lists_its_runs_and_advice(
+    hass, loaded_entry, washer, hass_ws_client
+):
+    client = await hass_ws_client(hass)
+    await _ask(client, 1, "devices_change", change="take", device=WASHER)
+    _record_use(hass, loaded_entry, 0.5)
+    await async_wait_recording_done(hass)
+
+    more = await _ask(client, 2, "device_more", device=WASHER)
+    ways = await _ask(client, 3, "device_ways")
+    unknown = await _ask(client, 4, "device_more", device="sensor.nope")
+
+    assert set(more) == {"runs", "warm", "tips"}
+    assert isinstance(ways, list)
+    assert unknown == {"runs": [], "warm": None, "tips": []}
+
+
+def _record_runs(hass, statistic: str, unit: str, values: list, *, mean: bool) -> None:
+    """Five-minute statistics written straight in, as the recorder would have kept them."""
+    metadata = {
+        "source": "recorder",
+        "statistic_id": statistic,
+        "name": None,
+        "unit_of_measurement": unit,
+        "unit_class": None if mean else "energy",
+        "has_sum": not mean,
+        "mean_type": StatisticMeanType.ARITHMETIC if mean else StatisticMeanType.NONE,
+    }
+    rows = [
+        StatisticData(start=at, mean=value, min=value, max=value)
+        if mean
+        else StatisticData(start=at, sum=value, state=value)
+        for at, value in values
+    ]
+    get_instance(hass).async_import_statistics(metadata, rows, StatisticsShortTerm)
+
+
+async def test_a_heater_shows_its_runs_temperatures_and_what_it_could_save(
+    hass, loaded_entry, washer, hass_ws_client
+):
+    client = await hass_ws_client(hass)
+    await _ask(client, 1, "devices_change", change="take", device=WASHER)
+    await _ask(client, 2, "devices_change", change="kind", kind="water", device=WASHER)
+    hass.states.async_set(TANK, "120", {"unit_of_measurement": "°F", "friendly_name": "Tank"})
+    await _ask(
+        client, 3, "devices_change", change="reading", role="temperature", entity=TANK,
+        device=WASHER,
+    )
+    now = dt_util.utcnow().replace(minute=0, second=0, microsecond=0)
+    five = timedelta(minutes=5)
+    energy, total = [], 0.0
+    for at in (now - timedelta(days=5) + five * n for n in range(5 * 288)):
+        total += 0.2 if at.hour == 18 else 0.0
+        energy.append((at, total))
+    _record_runs(hass, WASHER, "kWh", energy, mean=False)
+    for day in range(1, 6):
+        start = now.replace(hour=18) - timedelta(days=day)
+        for half in (start, start + timedelta(minutes=30)):
+            loaded_entry.runtime_data.energy_history.record(
+                SlotEnergy(flows={"import": 2.0}, loads={"house": 2.0}),
+                half,
+                half + timedelta(minutes=30),
+            )
+    today = dt_util.start_of_local_day()
+    warm = [(today + five * n, 122.0) for n in range(3)]
+    _record_runs(hass, TANK, "°F", warm, mean=True)
+    await async_wait_recording_done(hass)
+
+    more = await _ask(client, 4, "device_more", device=WASHER)
+    ways = await _ask(client, 5, "device_ways")
+
+    assert more["runs"]
+    assert more["warm"]["read"][0][1] == 50.0
+    assert isinstance(more["tips"], list)
+    assert [way["id"] for way in ways] in ([], [WASHER])
+
+
+async def test_with_no_devices_there_is_nothing_to_save(hass, loaded_entry, hass_ws_client):
+    client = await hass_ws_client(hass)
+    assert await _ask(client, 1, "device_ways") == []
+
+
+async def test_a_charger_shares_what_it_used_between_its_cars(
+    hass, loaded_entry, washer, hass_ws_client
+):
+    client = await hass_ws_client(hass)
+    hass.states.async_set("sensor.car_battery", "40", {"unit_of_measurement": "%"})
+    await _ask(client, 1, "devices_change", change="take", device=WASHER)
+    await _ask(client, 2, "devices_change", change="name", name="Charger", device=WASHER)
+    await _ask(client, 3, "devices_change", change="kind", kind="charger", device=WASHER)
+    await _ask(
+        client, 4, "devices_change", change="car", entity="sensor.car_battery", device=WASHER
+    )
+    _record_use(hass, loaded_entry, 0.5)
+    await async_wait_recording_done(hass)
+
+    found = await _ask(client, 5, "devices", range="today")
+
+    (row,) = found["costs"]["devices"]
+    assert row["name"] == "Charger"
+    assert [car["id"] for car in row["cars"]] == ["sensor.car_battery"]

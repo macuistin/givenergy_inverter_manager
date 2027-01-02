@@ -139,11 +139,20 @@ const car = {
   now: new Date(2026, 0, 10, 19, 0), paths: {}, symbol: "€",
 };
 const charger = (word) => evPage({ ...car, hass: { states: { "sensor.ev": state(word), "switch.now": state("off"), "switch.pause": state("off") } } });
-const { needs, GivEnergyManagerCard } = await import("./card.js");
+const { needs, GivEnergyManagerCard, pressed, picked } = await import("./card.js");
+const { advised, liveWords } = await import("./device_detail.js");
 const { homeDevicesPage } = await import("./home_devices.js");
 const { lines } = await import("./charts.js");
 const use = (cost) => ({ kwh: 2, cost, sources: [{ from: "grid_cheap", kwh: 2, cost }] });
-const costs = { cost: 1, unpriced: 0, rest: use(0.4), devices: [{ id: "sensor.w", name: "<Washer>", ...use(0.6) }] };
+const look = (kind, extra = {}) => ({ kind, icon: "mdi:power-plug", shows: {}, cars: [], awake: ["06:00", "23:00"], ...extra });
+const spent = (cost) => ({ ...use(cost), without: cost + 1, hours: Array.from({ length: 24 }, (_, h) => (h === 2 ? 1 : 0)) });
+const charger1 = { id: "sensor.c", name: "Charger", ...spent(0.2), look: look("charger", { cars: [{ id: "sensor.car", name: "<Car>" }] }), cars: [{ id: "sensor.car", kwh: 1, cost: 0.1 }] };
+const costs = { cost: 1, kwh: 6, without: 3, unpriced: 0, days: 7, slots: 7, first: "2031-01-01", bars: [{ at: 0, cost: 0.5, devices: { "sensor.w": 0.3 } }, { at: 1, cost: 0.5, devices: {} }], rest: spent(0.4), devices: [charger1, { id: "sensor.w", name: "<Washer>", ...spent(0.6), look: look("washer") }] };
+const run = { start: "2031-01-01T02:00:00", end: "2031-01-01T03:00:00", kwh: 1, cost: 0.1, car: "<Car>", from: 20, to: 80 };
+const opened = (more) => homeDevicesPage({ symbol: "€", range: "week", hass: { states: {} }, open: "sensor.c", more, devices: { listed: 2, costs } });
+const group = (id, where, on) => ({ id, name: `${id} <plug>`, area: "Kitchen", where, sensors: [{ id: `sensor.${id}`, name: id, short: "Energy", on, listed: on, inside: "", look: look("washer") }] });
+const list = { groups: [group("new1", "new", false), group("in1", "in", true), group("out1", "out", false)], kinds: { washer: { roles: ["status"], awake: true }, charger: { roles: [], awake: false } }, choices: { status: [{ id: "sensor.s", name: "State" }] }, cars: [] };
+const choosing = (extra) => homeDevicesPage({ symbol: "€", admin: true, choosing: true, list, ...extra });
 const { rich, pipeTable, tomorrowPage } = await import("./pages.js");
 const state = (value, attributes = {}) => ({ state: value, attributes });
 const hass = (admin) => ({ user: { is_admin: admin }, states: {
@@ -206,8 +215,21 @@ const out = {
   plugged: charger("Waiting"),
   unplugged: charger("Disconnected"),
   lineChart: lines([{ name: "Water", points: [[0, 0], [86400000, 20]], colour: "red" }, { name: "Lower", points: [[0, 5], [86400000, 5]], colour: "blue" }], { from: 0, to: 86400000, top: 20, unit: "°C", ticks: [] }),
-  homeDevices: homeDevicesPage({ symbol: "€", range: "week", devices: { listed: 1, costs }, groups: [{ id: "g", name: "Plug", area: "", where: "new", sensors: [] }] }),
+  homeDevices: homeDevicesPage({ symbol: "€", range: "week", admin: true, hass: { states: {} }, devices: { listed: 2, costs }, ways: [{ id: "sensor.w", name: "<Washer>", icon: "mdi:x", kind: "standby", saving: 1.5, watts: 4 }] }),
   noDevices: homeDevicesPage({ symbol: "€", range: "week", devices: { listed: 0, costs: null } }),
+  openDevice: opened({ "sensor.c": { runs: [run], warm: null, tips: [{ kind: "other_time", at: 120, after: true, count: 2, of: 3, paid: 1, saving: 0.4 }] } }),
+  readingDevice: opened(undefined),
+  choose: choosing({}),
+  editing: choosing({ editing: "in1" }),
+  asked: [
+    pressed({ change: "car", device: "sensor.c", entity: "sensor.car", here: "0" }),
+    picked({ field: "reading-status", device: "sensor.w" }, "sensor.s"),
+    picked({ field: "awake-from", device: "sensor.w", awake: "06:00|23:00" }, ""),
+    picked({ field: "awake-to", device: "sensor.w", awake: "00:00|00:00" }, "21:00"),
+    picked({ field: "car", device: "sensor.c" }, ""),
+  ],
+  live: liveWords({ states: { "sensor.p": state("1500", { unit_of_measurement: "W" }) } }, { shows: { power: "sensor.p" } }),
+  unknownTip: advised({ kind: "nonsense" }, "€"),
   noHeater: hotWaterPage({ e: {}, hass: { states: {} }, now: new Date(), paths: {}, symbol: "€" }),
   rich: rich("**Total** of *this*\\n\\n<table></table>"),
   outlook: tomorrowPage({
@@ -341,14 +363,44 @@ class TestCardScript:
         assert '<td><b>Tomorrow</b></td><td class="num"></td><td class="num"><b>€1.09</b></td>' in page
 
 
-def test_the_devices_page_lists_each_cost_and_offers_the_devices_to_count(script):
+def test_the_devices_page_lists_each_cost_and_what_could_be_saved(script):
     page = script["homeDevices"]
-    assert "&#60;Washer&#62;" in page and "€0.60" in page and "Everything else" in page
+    assert "&#60;Washer&#62;" in page and "€0.60" in page and "Day by day" in page
+    assert "It would have been €3.00 without solar and the battery." in page
     assert 'data-range="week" aria-pressed="true"' in page
-    assert 'data-change="take" data-device="g"' in page
-    assert "Cheap grid" not in page
-    assert "data-change" not in script["noDevices"]
-    assert "No devices are counted yet" in script["noDevices"]
+    assert "What your devices could save" in page and "Switch it off at the plug" in page
+    assert "data-choose" in page and "Cheap grid" not in page and "data-change" not in page
+    assert "data-choose" not in script["noDevices"]
+    assert "Choose your smart plugs" in script["noDevices"]
+
+
+def test_an_open_device_shows_its_cars_advice_and_runs(script):
+    page = script["openDevice"]
+    assert "&#60;Car&#62; (1.00 kWh)" in page and "Not known which car" in page
+    assert "Start charging after 02:00" in page and "would have cost €0.40 less" in page
+    assert "What powered it" in page and "When it ran" in page and "20% to 80%" in page
+    assert "Reading its runs" in script["readingDevice"]
+
+
+def test_choosing_devices_adds_leaves_out_and_says_what_each_one_is(script):
+    page = script["choose"]
+    assert "New devices found: 1" in page and "Left out: 1" in page
+    assert 'data-change="take" data-device="new1"' in page
+    assert 'data-edit="in1" aria-expanded="false"' in page and "data-field" not in page
+    editing = script["editing"]
+    for field in ("name", "kind", "reading-status", "awake-from", "awake-to"):
+        assert f'data-field="{field}"' in editing
+    assert "&#60;plug&#62;" in page and "<plug>" not in editing
+
+
+def test_a_press_or_a_pick_asks_for_one_change(script):
+    car, reading, any_time, until, none = script["asked"]
+    assert car == {"change": "car", "device": "sensor.c", "entity": "sensor.car", "here": False}
+    assert reading["role"] == "status" and reading["entity"] == "sensor.s"
+    assert any_time["awake"] == ["00:00", "00:00"]
+    assert until["awake"] == ["06:00", "21:00"]
+    assert none is None
+    assert script["live"] == "On · 1.5 kW" and script["unknownTip"] is None
 
 
 def test_a_tap_on_a_line_chart_reads_every_line_at_that_moment(script):

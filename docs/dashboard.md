@@ -228,7 +228,23 @@ In the card look, Hot water and EV charger open as pop-ups over the page you are
 
 The **Devices** page shows what each device cost today, over the last 7 days or this bill period, and how much of that energy came from solar, the battery and the grid. Each half hour a device gets the same mix as the whole home. **Everything else** is the rest of the home. The figures are energy only: standing charges are not shared between devices.
 
-The devices are the Energy dashboard's list of individual devices. Administrators can add or leave out a device there, and hide a sensor that repeats another. Sensors belonging to the inverter are left out, as they are the home itself. A device needs an energy sensor with statistics. A change in the list shows on the Energy dashboard too.
+Above the devices are the total, what it would have been without solar and the battery, and the cost day by day. Open a device to see:
+
+- advice, such as a cheaper time to start it, turning it off at night, or that it uses more than it did
+- what powered it, and when in the day it usually runs
+- its last runs, with what each one cost
+- for a car charger, what each car took. For a water heater with a temperature sensor, today's temperature.
+
+**What your devices could save** lists the biggest saving of each device over the last 10 days. The car charger and the immersion are never told to run at another time, because the integration already times them.
+
+### Choose devices
+
+Administrators open **Choose devices** on the Devices page. The list is the Energy dashboard's list of individual devices, so a device added or renamed here changes there too. Sensors belonging to the inverter are left out, as they are the home itself. A device needs an energy sensor with statistics.
+
+- **New devices found** can be added or left out. Leaving one out changes nothing on the Energy dashboard.
+- **Change** on a counted device sets its name, what it is, the sensors shown with it (status, power, time left, temperatures) and, where it applies, the hours in which to suggest starting it.
+- For a car charger, add the cars that charge there, by their battery level sensor.
+- A device measured by another device's meter can be marked as inside it, so it is not counted twice.
 
 ## Layout
 

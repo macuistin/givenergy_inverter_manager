@@ -63,6 +63,25 @@ export function needs(hass, e, paths) {
   return out;
 }
 
+// The change a press on the screen that chooses devices asks for.
+export function pressed({ change, device, entity, here }) {
+  return { change, device, ...(entity ? { entity } : {}), ...(here === undefined ? {} : { here: here === "1" }) };
+}
+
+// The change a pick or a typed name asks for, or null for none.
+export function picked({ field, device, awake }, value) {
+  if (field === "kind") return { change: "kind", device, kind: value };
+  if (field === "name") return { change: "name", device, name: value };
+  if (field === "inside") return { change: "inside", device, inside: value };
+  if (field === "car") return value ? { change: "car", device, entity: value } : null;
+  if (field.startsWith("reading-")) return { change: "reading", device, role: field.slice("reading-".length), entity: value };
+  // "Any time" is the same hour twice. Picking an hour again starts from the usual ones.
+  const [from, to] = awake.split("|");
+  const usual = from === to ? ["06:00", "23:00"] : [from, to];
+  usual[field === "awake-from" ? 0 : 1] = value;
+  return { change: "awake", device, awake: value ? usual : ["00:00", "00:00"] };
+}
+
 export class GivEnergyManagerCard extends HTMLElement {
   setConfig(config) {
     if (!config?.entities) throw new Error("This card needs the dashboard from GivEnergy Inverter Manager");
@@ -73,6 +92,9 @@ export class GivEnergyManagerCard extends HTMLElement {
     this._error = "";
     this._signature = "";
     this._range = "bill";
+    this._open = null;
+    this._choosing = false;
+    this._editing = null;
   }
 
   getCardSize() {
@@ -113,10 +135,16 @@ export class GivEnergyManagerCard extends HTMLElement {
   _ids() {
     const c = this._config;
     if (c.page === SETTINGS) return [...SETTING_KEYS, ...BANNER_KEYS].map((key) => c.entities[key]).filter(Boolean);
-    if (c.page === DEVICES) return BANNER_KEYS.map((key) => c.entities[key]).filter(Boolean);
+    if (c.page === DEVICES) return [...BANNER_KEYS.map((key) => c.entities[key]).filter(Boolean), ...this._shownIds()];
     if (DEVICE_PAGES[c.page]) return [...DEVICE_PAGES[c.page].keys, ...BANNER_KEYS].map((key) => c.entities[key]).filter(Boolean);
     const popup = this._popup ? DEVICE_PAGES[this._popup].keys.map((key) => c.entities[key]) : [];
     return [...Object.values(c.entities), ...popup, c.forecast, c.today_forecast].filter(Boolean);
+  }
+
+  // The readings the device rows show. None while choosing, so a redraw never clears a name being typed.
+  _shownIds() {
+    if (this._choosing) return [];
+    return (this._data.devices?.costs?.devices ?? []).flatMap((d) => Object.values(d.look?.shows ?? {}));
   }
 
   async _ask(message) {
@@ -177,31 +205,55 @@ export class GivEnergyManagerCard extends HTMLElement {
     sheet.innerHTML = page ? `${this._saveError()}<div class="grid">${DEVICE_BODIES[page]({ ...this._view(), history: undefined, daily: undefined, narrow: true, ...this._popupData })}</div>` : "";
   }
 
-  // The costs over the range shown and, for an administrator, the list to choose from.
+  // The costs over the range shown, what the devices could save and, while choosing, the list.
   async _loadHomeDevices() {
     const range = this._range;
-    const admin = Boolean(this._hass.user?.is_admin);
-    const [costs, list] = await Promise.all([
+    const [costs, ways, list] = await Promise.all([
       this._ask({ type: "givenergy_inverter_manager/devices", range }),
-      admin ? this._ask({ type: "givenergy_inverter_manager/devices_list" }) : undefined,
+      this._ask({ type: "givenergy_inverter_manager/device_ways" }),
+      this._choosing ? this._ask({ type: "givenergy_inverter_manager/devices_list" }) : undefined,
     ]);
     // A later press of another range owns what is shown.
     if (range !== this._range) return;
     this._data.devices = costs;
-    if (admin) this._data.groups = list?.groups ?? null;
+    this._data.ways = ways;
+    if (this._choosing) this._data.list = list;
     this._render();
   }
 
-  async _changeDevices({ change, device }) {
+  async _openDevice(id) {
+    this._open = this._open === id ? null : id;
+    this._render();
+    if (this._open !== id) return;
+    const more = await this._ask({ type: "givenergy_inverter_manager/device_more", device: id });
+    this._data.more = { ...this._data.more, [id]: more };
+    this._render();
+  }
+
+  async _choose() {
+    this._choosing = !this._choosing;
+    this._editing = null;
+    this._data.list = undefined;
+    // What was changed can move every figure, so they are read again.
+    if (!this._choosing) this._data.more = {};
+    this._render();
+    window.scrollTo(0, 0);
+    await this._loadHomeDevices();
+  }
+
+  _edit(group) {
+    this._editing = this._editing === group ? null : group;
+    this._render();
+  }
+
+  async _changeDevices(asked) {
     this._error = "";
     try {
-      const list = await this._hass.callWS({ type: "givenergy_inverter_manager/devices_change", change, device });
-      this._data.groups = list.groups;
+      this._data.list = await this._hass.callWS({ type: "givenergy_inverter_manager/devices_change", ...asked });
     } catch (err) {
       this._error = err?.message ?? String(err);
     }
     this._render();
-    await this._loadHomeDevices();
   }
 
   _showRange(range) {
@@ -215,7 +267,7 @@ export class GivEnergyManagerCard extends HTMLElement {
     this._loaded = Date.now();
     if (this._popup) this._loadDevice(this._popup, this._popupData);
     if (this._config.page === SETTINGS) return this._loadChanges();
-    if (this._config.page === DEVICES) return this._loadHomeDevices();
+    if (this._config.page === DEVICES) return this._choosing && this._data.list ? null : this._loadHomeDevices();
     if (DEVICE_PAGES[this._config.page]) return this._loadDevice();
     const e = this._config.entities;
     const now = new Date();
@@ -363,7 +415,7 @@ export class GivEnergyManagerCard extends HTMLElement {
 
   _view() {
     const c = this._config;
-    return { hass: this._hass, e: c.entities, symbol: c.symbol, paths: c.paths, forecast: c.forecast, todayForecast: c.today_forecast, tariff: c.tariff, now: new Date(), narrow: this._narrow, pending: this._pending, error: this._error, cooldown: c.cooldown_minutes, range: this._range, ...this._data };
+    return { hass: this._hass, e: c.entities, symbol: c.symbol, paths: c.paths, forecast: c.forecast, todayForecast: c.today_forecast, tariff: c.tariff, now: new Date(), narrow: this._narrow, pending: this._pending, error: this._error, cooldown: c.cooldown_minutes, range: this._range, admin: Boolean(this._hass.user?.is_admin), open: this._open, choosing: this._choosing, editing: this._editing, ...this._data };
   }
 
   _nav() {
@@ -445,7 +497,12 @@ export class GivEnergyManagerCard extends HTMLElement {
       const range = event.target.closest("[data-range]")?.dataset.range;
       if (range) return this._showRange(range);
       const change = event.target.closest("[data-change]");
-      if (change) return this._changeDevices(change.dataset);
+      if (change) return this._changeDevices(pressed(change.dataset));
+      const opened = event.target.closest("[data-open]")?.dataset.open;
+      if (opened) return this._openDevice(opened);
+      if (event.target.closest("[data-choose]")) return this._choose();
+      const edit = event.target.closest("[data-edit]")?.dataset.edit;
+      if (edit) return this._edit(edit);
       const set = event.target.closest("button[data-set]");
       if (set) return this._press(set);
       const to = event.target.closest("[data-go]")?.dataset.go;
@@ -459,8 +516,10 @@ export class GivEnergyManagerCard extends HTMLElement {
     });
     root.addEventListener("change", (event) => {
       this._dragging = false;
-      const { set } = event.target.dataset;
+      const { set, field } = event.target.dataset;
       if (set && event.target.value) this._set(set, event.target.value);
+      const asked = field ? picked(event.target.dataset, event.target.value) : null;
+      if (asked) this._changeDevices(asked);
     });
   }
 

@@ -207,8 +207,10 @@ from .tuning import (
     CLIPPING_THRESHOLD_PERCENT,
     CONFLICT_MIN_CHANGES,
     CONFLICT_WINDOW_DAYS,
+    DEVICE_HABIT_DAYS,
     DEVICE_MAX_KWH_PER_HOUR,
     DEVICE_POOL_WARMUP_DAYS,
+    DEVICE_RUN_DAYS,
     EV_COMMAND_LOG_MAX_ENTRIES,
     EV_HOLD_MINUTES,
     EV_HOLD_RELEASE_MINUTES,
@@ -335,17 +337,16 @@ THROUGHPUT_BUDGET_STATUS_OVER = "Over budget"
 REPAIRS_PATH = "/config/repairs"  # Home Assistant's Repairs page, linked from Active Repairs
 
 # ── Sensor state text ─────────────────────────────────────────────────────────
-# The attribute that carries the full text of a sensor whose state had to be cut to fit.
-# Attributes have no 255 character limit.
+# The whole text of a sensor whose state was cut to fit. Attributes have no 255 character limit.
 ATTR_FULL_TEXT = "full_text"
 
-
-# Names other modules import from here. mypy strict reads this as the list of re-exports.
-# tests/test_const_exports.py keeps it complete.
+# The names re-exported here, as mypy strict reads them. tests/test_const_exports.py checks it.
 __all__ = [
     "ALT_HEAT_ADVICE_HORIZON_HOURS",
+    "DEVICE_HABIT_DAYS",
     "DEVICE_MAX_KWH_PER_HOUR",
     "DEVICE_POOL_WARMUP_DAYS",
+    "DEVICE_RUN_DAYS",
     "ALT_HEAT_LABEL_MAX_LENGTH",
     "ALT_HEAT_LOW_WATER_RELEASE_C",
     "ALT_HEAT_SCHEDULE_MAX_WINDOWS",
