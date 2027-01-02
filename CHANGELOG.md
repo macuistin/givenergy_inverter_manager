@@ -4,6 +4,10 @@ What each release changed, newest first. Planned work is in [ROADMAP.md](ROADMAP
 
 ## Unreleased
 
+**Added**
+
+- The bill table on the dashboard says what the finished days of this bill period cost for energy against the same days a year ago, once a year of daily history is held.
+
 **Fixes**
 
 - The year-on-year action compared the bill period so far with the whole of last year's period, so the change looked far too good part way through. It now compares the same days of both where the daily history has them, and says which it did in `delta_basis`.

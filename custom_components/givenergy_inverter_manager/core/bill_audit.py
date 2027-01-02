@@ -22,9 +22,9 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from html import escape
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from utility_tariffs_lib.tariff.bill_days import day_row, tariff_changes, tariff_in_effect
 
@@ -32,6 +32,10 @@ from .html_table import bold, html_table, unbroken, with_note
 from .reporting import _S, _TD, _TD_RIGHT, _TH
 from .tariff import BillBreakdown, EnergyAccumulator, TariffConfig, build_tariff
 from .text_state import fit_state
+from .year_on_year import same_days
+
+if TYPE_CHECKING:
+    from ..accumulation import AccumulationState
 
 _EPSILON_COST = 0.005
 _EPSILON_KWH = 0.05
@@ -123,6 +127,7 @@ class AuditPeriod:
     period_days: int
     live: Mapping[str, Any] | None = None
     changes: Sequence[str] = ()
+    year_ago: str = ""  # this period against the same days a year before, in a sentence
 
 
 @dataclass(frozen=True)
@@ -326,7 +331,8 @@ def bill_table(period: AuditPeriod) -> str:
         ["", "You paid", "Would have paid", "Saved"],
         [_bill_line_cells(period.symbol, line) for line in _bill_lines(fig)],
     )
-    return with_note(table, _WOULD_HAVE_PAID_NOTE)
+    table = with_note(table, _WOULD_HAVE_PAID_NOTE)
+    return with_note(table, period.year_ago) if period.year_ago else table
 
 
 def _row_totals(row: Mapping[str, Any]) -> Totals:
@@ -396,6 +402,48 @@ class RunningPeriod:
     symbol: str
     days_in: int
     period_days: int
+    start_iso: str = ""
+    snapshots: Sequence[Mapping[str, Any]] = ()  # finished periods, oldest first
+
+    @classmethod
+    def of(
+        cls, state: AccumulationState, tariff: TariffConfig, symbol: str, now: datetime
+    ) -> RunningPeriod:
+        """The running period as the accumulators hold it."""
+        days_in = tariff.days_in_current_bill_period(now)
+        return cls(
+            state.bill_days,
+            state.month,
+            state.today,
+            now.date(),
+            tariff,
+            symbol,
+            days_in,
+            days_in + tariff.days_remaining_in_bill_period(now),
+            state.month_start_iso,
+            state.monthly_snapshots,
+        )
+
+
+def _year_ago_sentence(running: RunningPeriod) -> str:
+    """What the finished days cost against the same days a year before, or nothing to say."""
+    if len(running.snapshots) < 12:
+        return ""
+    matched = same_days(running.days, running.start_iso, running.snapshots[-12])
+    if not matched or not matched["days"]:
+        return ""
+    now, then = (
+        totals["import_cost"] - totals["export_earnings"]
+        for totals in (matched["current"], matched["last_year"])
+    )
+    count = matched["days"]
+    days = "finished day" if count == 1 else f"{count} finished days"
+    change = "more" if now > then else "less"
+    return (
+        f"For energy, less export credit, you paid {_md_money(running.symbol, now)} over the "
+        f"{days} of this period and {_md_money(running.symbol, then)} over the same a year ago: "
+        f"{_md_money(running.symbol, abs(now - then))} {change}."
+    )
 
 
 def running_period(running: RunningPeriod) -> AuditPeriod:
@@ -410,6 +458,7 @@ def running_period(running: RunningPeriod) -> AuditPeriod:
         period_days=running.period_days,
         live=live_row(running.today, running.today_date),
         changes=tariff_changes(running.days),
+        year_ago=_year_ago_sentence(running),
     )
 
 
