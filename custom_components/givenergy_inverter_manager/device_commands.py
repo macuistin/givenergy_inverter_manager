@@ -12,8 +12,9 @@ The list of devices and its grouping are `utility_ha_lib`, and the cost maths is
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import date, datetime, timedelta, timezone
-from typing import TYPE_CHECKING, Any, Literal
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from typing import TYPE_CHECKING, Any
 
 from .config_helpers import effective_config
 from .const import (
@@ -23,27 +24,42 @@ from .const import (
     CONF_GRID_POWER,
     CONF_HOUSE_LOAD,
     CONF_SOLAR_POWER,
-    DEVICE_MAX_KWH_PER_HOUR,
     DEVICE_POOL_WARMUP_DAYS,
     DOMAIN,
 )
-from .core.device_book import Battery, Rates, Span, day_of, device_costs, home_days
+from .core.device_book import (
+    Battery,
+    Rates,
+    Span,
+    day_of,
+    device_costs,
+    home_days,
+    rates_since,
+)
+from .device_advice import more_of, ways_of
+from .device_history import Query, by_hour, energy_steps, levels, top_of_hour
 from .services import loaded_entries
 
 if TYPE_CHECKING:
     from homeassistant.components.websocket_api.connection import ActiveConnection
     from homeassistant.core import HomeAssistant
+    from utility_devices_lib.costs import HomeDay
+    from utility_ha_lib.looks import Look
     from utility_ha_lib.prefs import Device, DeviceList
 
     from .coordinator import GivEnergyCoordinator
 
 WS_COSTS = f"{DOMAIN}/devices"
+WS_MORE = f"{DOMAIN}/device_more"
+WS_WAYS = f"{DOMAIN}/device_ways"
 WS_LIST = f"{DOMAIN}/devices_list"
 WS_CHANGE = f"{DOMAIN}/devices_change"
 TODAY, WEEK, BILL = "today", "week", "bill"
 RANGES = (TODAY, WEEK, BILL)
 # `take` and `leave` name a whole device. The rest name one sensor.
-CHANGES = ("take", "leave", "add", "hide", "show", "name")
+CHANGES = (
+    "take", "leave", "add", "hide", "show", "name", "inside", "kind", "reading", "car", "awake",
+)
 MAX_NAME = 80
 _INVERTER_KEYS = (
     CONF_SOLAR_POWER,
@@ -83,85 +99,113 @@ def span_of(asked: str, today: date, bill_start: str) -> Span:
     return Span(today - timedelta(days=6 if asked == WEEK else 0), today)
 
 
-def _top(moment: datetime) -> datetime:
-    return moment.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
-
-
-async def _read(
-    hass: HomeAssistant,
-    sensors: list[str],
-    since: datetime,
-    period: Literal["5minute", "hour"],
-) -> dict[str, dict[datetime, float]]:
-    """The kWh of each sensor in each hour from *since*, from Home Assistant's statistics."""
-    from homeassistant.components.recorder.statistics import (  # noqa: PLC0415
-        statistics_during_period,
-    )
-    from homeassistant.helpers.recorder import get_instance  # noqa: PLC0415
-
-    rows = await get_instance(hass).async_add_executor_job(
-        statistics_during_period,
-        hass,
-        since,
-        None,
-        set(sensors),
-        period,
-        {"energy": "kWh"},
-        {"change"},
-    )
-    found: dict[str, dict[datetime, float]] = {}
-    for sensor, steps in rows.items():
-        hours = found.setdefault(sensor, {})
-        for row in steps:
-            kwh = row.get("change")
-            if kwh is None or not 0 <= kwh <= DEVICE_MAX_KWH_PER_HOUR:
-                continue  # a reset or a jump
-            hour = _top(datetime.fromtimestamp(row["start"], timezone.utc))
-            hours[hour] = hours.get(hour, 0.0) + float(kwh)
-    return found
-
-
 async def device_hours(
     hass: HomeAssistant, sensors: list[str], since: datetime, now: datetime
 ) -> dict[str, dict[datetime, float]]:
     """The kWh of each device in each hour. An hour is written once it is over, so until then
     the five-minute statistics stand in."""
-    if not sensors or "recorder" not in hass.config.components:
-        return {sensor: {} for sensor in sensors}
-    minutes = await _read(hass, sensors, max(since, _top(now) - timedelta(days=1)), "5minute")
-    hours = await _read(hass, sensors, since, "hour")
-    return {sensor: {**minutes.get(sensor, {}), **hours.get(sensor, {})} for sensor in sensors}
+    recent = max(since, top_of_hour(now) - timedelta(days=1))
+    minutes = await energy_steps(hass, Query(sensors, recent, "5minute"))
+    hours = await energy_steps(hass, Query(sensors, since, "hour"))
+    return {
+        sensor: {**by_hour(minutes.get(sensor, {})), **hours.get(sensor, {})} for sensor in sensors
+    }
 
 
-async def costs_of(
-    hass: HomeAssistant, coordinator: GivEnergyCoordinator, devices: list[Device], asked: str
-) -> dict[str, Any] | None:
-    """What each device shown cost over the range asked for, or None with nothing recorded."""
-    from homeassistant.util import dt as dt_util  # noqa: PLC0415
+@dataclass(frozen=True)
+class Home:
+    """The devices of the home and the recorded days they are priced against."""
+
+    coordinator: GivEnergyCoordinator
+    devices: list[Device]
+    looks: Mapping[str, Look]  # what is shown with each device that is not hidden
+    inside: Mapping[str, str]
+
+    @property
+    def shown(self) -> list[str]:
+        return list(self.looks)
+
+
+async def home_of(hass: HomeAssistant, coordinator: GivEnergyCoordinator) -> Home:
     from utility_devices_lib.costs import holders  # noqa: PLC0415
+    from utility_ha_lib.looks import Looks  # noqa: PLC0415
 
-    now = dt_util.now()
-    bill_start = coordinator.data.month_start_time if coordinator.data else ""
-    span = span_of(asked, now.date(), bill_start)
-    warmup = span.first - timedelta(days=DEVICE_POOL_WARMUP_DAYS)
-    history = coordinator.energy_history.between(warmup, span.last)
-    if not history:
-        return None
+    listed = _device_list(hass)
+    devices = await listed.devices()
+    looks = Looks(hass, await listed.looks())
+    shown = {d.id: looks.of(d.id, d.name) for d in devices if not d.hidden}
+    inside = holders({d.id: d.inside for d in devices if d.inside}, list(shown))
+    return Home(coordinator, devices, shown, inside)
+
+
+async def priced_days(
+    hass: HomeAssistant, home: Home, first: date, last: date
+) -> tuple[Rates, list[HomeDay]]:
+    """The hours from *first* to *last*, with the days before them to fill the battery."""
+    from homeassistant.util import dt as dt_util  # noqa: PLC0415
+
+    coordinator = home.coordinator
+    warmup = first - timedelta(days=DEVICE_POOL_WARMUP_DAYS)
+    history = coordinator.energy_history.between(warmup, last)
     cfg = effective_config(coordinator.entry)
     capacity = cfg.get(CONF_BATTERY_CAPACITY)
     rates = Rates(cfg, str(dt_util.get_default_time_zone()))
+    if not history:
+        return rates, []
     days = await hass.async_add_executor_job(
         home_days, history, rates, Battery(float(capacity) if capacity else None)
     )
-    shown = [device.id for device in devices if not device.hidden]
-    inside = holders({d.id: d.inside for d in devices if d.inside}, shown)
-    hours = await device_hours(hass, shown, dt_util.start_of_local_day(span.first), now)
-    found = await hass.async_add_executor_job(device_costs, days, span, hours, inside)
-    if found is not None:
-        names = {device.id: device.name for device in devices}
-        for row in found["devices"]:
-            row["name"] = names[row["id"]]
+    return rates, days
+
+
+async def costs_of(hass: HomeAssistant, home: Home, asked: str) -> dict[str, Any] | None:
+    """What each device shown cost over the range asked for, or None with nothing recorded."""
+    from homeassistant.util import dt as dt_util  # noqa: PLC0415
+    from utility_devices_lib.costs import apart  # noqa: PLC0415
+
+    now = dt_util.now()
+    data = home.coordinator.data
+    span = span_of(asked, now.date(), data.month_start_time if data else "")
+    _rates, days = await priced_days(hass, home, span.first, span.last)
+    since = dt_util.start_of_local_day(span.first)
+    hours = await device_hours(hass, home.shown, since, now)
+    found = await hass.async_add_executor_job(device_costs, days, span, hours, home.inside)
+    if found is None:
+        return None
+    names = {device.id: device.name for device in home.devices}
+    for row in found["devices"]:
+        row["name"] = names[row["id"]]
+        row["look"] = home.looks[row["id"]].as_dict()
+    asked_days = [day for day in days if span.first <= day.day <= span.last]
+    await _add_cars(hass, home, found, (asked_days, apart(hours, home.inside)))
     return found
+
+
+async def _add_cars(
+    hass: HomeAssistant,
+    home: Home,
+    found: dict[str, Any],
+    worked: tuple[list[HomeDay], Mapping[str, Mapping[datetime, float]]],
+) -> None:
+    """Give a charger's row what each of its cars took and cost."""
+    from utility_devices_lib.cars import use_of  # noqa: PLC0415
+
+    days, hours = worked
+    fleets = {d: look.cars for d, look in home.looks.items() if look.cars}
+    if not fleets or not days:
+        return
+    first = days[0].cells[0].hour
+    sensors = [car.id for cars in fleets.values() for car in cars]
+    read = await levels(hass, Query(sensors, first - timedelta(hours=1), "hour"))
+    rates = rates_since(days, hours, first)
+    for row in found["devices"]:
+        cars = fleets.get(row["id"], ())
+        mine = {car.id: read.get(car.id, []) for car in cars}
+        used = use_of(mine, hours.get(row["id"], {}), rates, mine)
+        row["cars"] = [
+            {"id": car.id, "kwh": round(used[car.id].kwh, 3), "cost": round(used[car.id].cost, 2)}
+            for car in cars
+        ]
 
 
 async def change(
@@ -169,17 +213,52 @@ async def change(
 ) -> None:
     """Make the one change asked for."""
     what, named = asked["change"], asked["device"]
-    name = asked.get("name", "").strip()
-    if what == "take":
-        await devices.take(named, inverter_meters(hass, cfg))
-    elif what == "leave":
-        await devices.leave(named, inverter_meters(hass, cfg))
-    elif what == "add":
-        await devices.add(named, name, None)
-    elif what == "name":
-        await devices.rename(named, name)
+    if what in ("take", "leave"):
+        act = devices.take if what == "take" else devices.leave
+        await act(named, inverter_meters(hass, cfg))
+    elif what in _SENSOR_CHANGES:
+        await _SENSOR_CHANGES[what](devices, named, asked)
     else:
         await devices.hide(named, hidden=what == "hide")
+
+
+async def _add(devices: DeviceList, named: str, asked: Mapping[str, Any]) -> None:
+    await devices.add(named, asked.get("name", "").strip(), asked.get("inside") or None)
+
+
+async def _name(devices: DeviceList, named: str, asked: Mapping[str, Any]) -> None:
+    await devices.rename(named, asked.get("name", "").strip())
+
+
+async def _inside(devices: DeviceList, named: str, asked: Mapping[str, Any]) -> None:
+    await devices.put_inside(named, asked.get("inside") or None)
+
+
+async def _kind(devices: DeviceList, named: str, asked: Mapping[str, Any]) -> None:
+    await devices.look(named, kind=asked["kind"])
+
+
+async def _reading(devices: DeviceList, named: str, asked: Mapping[str, Any]) -> None:
+    await devices.look(named, **{asked["role"]: asked.get("entity", "")})
+
+
+async def _car(devices: DeviceList, named: str, asked: Mapping[str, Any]) -> None:
+    await devices.car(named, asked["entity"], here=asked.get("here", True))
+
+
+async def _awake(devices: DeviceList, named: str, asked: Mapping[str, Any]) -> None:
+    await devices.look(named, awake=list(asked["awake"]))
+
+
+_SENSOR_CHANGES = {
+    "add": _add,
+    "name": _name,
+    "inside": _inside,
+    "kind": _kind,
+    "reading": _reading,
+    "car": _car,
+    "awake": _awake,
+}
 
 
 def _coordinator(
@@ -200,22 +279,47 @@ def _device_list(hass: HomeAssistant) -> DeviceList:
 
 
 async def _list_of(hass: HomeAssistant, cfg: Mapping[str, Any]) -> dict[str, Any]:
-    return {"groups": await _device_list(hass).groups(inverter_meters(hass, cfg))}
+    """Everything the screen that chooses devices shows."""
+    from utility_devices_lib.types import KINDS, Timing  # noqa: PLC0415
+    from utility_ha_lib.looks import Looks  # noqa: PLC0415
+
+    devices = _device_list(hass)
+    groups = await devices.groups(inverter_meters(hass, cfg))
+    looks = Looks(hass, await devices.looks())
+    for group in groups:
+        for sensor in group["sensors"]:
+            sensor["look"] = looks.of(sensor["id"], sensor["name"]).as_dict()
+    return {
+        "groups": groups,
+        "kinds": {
+            name: {"roles": kind.roles, "awake": kind.timing is Timing.AWAKE}
+            for name, kind in KINDS.items()
+        },
+        "choices": looks.choices(),
+        "cars": looks.cars_here(),
+    }
 
 
-async def _costs(
-    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
-) -> None:
+async def _costs(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
     if (coordinator := _coordinator(hass, connection, msg)) is None:
         return
-    devices = await _device_list(hass).devices()
+    home = await home_of(hass, coordinator)
     connection.send_result(
         msg["id"],
-        {
-            "listed": len(devices),
-            "costs": await costs_of(hass, coordinator, devices, msg["range"]),
-        },
+        {"listed": len(home.devices), "costs": await costs_of(hass, home, msg["range"])},
     )
+
+
+async def _more(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    if (coordinator := _coordinator(hass, connection, msg)) is not None:
+        home = await home_of(hass, coordinator)
+        connection.send_result(msg["id"], await more_of(hass, home, msg["device"]))
+
+
+async def _ways(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+    if (coordinator := _coordinator(hass, connection, msg)) is not None:
+        home = await home_of(hass, coordinator)
+        connection.send_result(msg["id"], await ways_of(hass, home))
 
 
 async def _list(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
@@ -247,20 +351,32 @@ def register_device_commands(hass: HomeAssistant) -> None:
         require_admin,
         websocket_command,
     )
+    from utility_devices_lib.types import KINDS, ROLES  # noqa: PLC0415
 
     costs: dict[Any, Any] = {
         vol.Required("type"): WS_COSTS,
         vol.Optional("range", default=BILL): vol.In(RANGES),
     }
+    more: dict[Any, Any] = {vol.Required("type"): WS_MORE, vol.Required("device"): str}
+    ways: dict[Any, Any] = {vol.Required("type"): WS_WAYS}
     listed: dict[Any, Any] = {vol.Required("type"): WS_LIST}
+    clock = vol.All(str, vol.Match(r"^([01]\d|2[0-3]):[0-5]\d$"))
     changed: dict[Any, Any] = {
         vol.Required("type"): WS_CHANGE,
         vol.Required("change"): vol.In(CHANGES),
         vol.Required("device"): str,
         vol.Optional("name"): vol.All(str, vol.Length(max=MAX_NAME)),
+        vol.Optional("inside"): str,
+        vol.Optional("kind"): vol.In(KINDS),
+        vol.Optional("role"): vol.In(ROLES),
+        vol.Optional("entity"): str,
+        vol.Optional("here"): bool,
+        vol.Optional("awake"): vol.ExactSequence([clock, clock]),
     }
     for command in (
         websocket_command(costs)(async_response(_costs)),
+        websocket_command(more)(async_response(_more)),
+        websocket_command(ways)(async_response(_ways)),
         require_admin(websocket_command(listed)(async_response(_list))),
         require_admin(websocket_command(changed)(async_response(_change))),
     ):

@@ -45,6 +45,15 @@ table{width:100%;border-collapse:collapse;font-size:14px}td{padding:6px 2px;bord
 .stepper{flex:none;display:flex;align-items:center;border:1px solid var(--line);border-radius:12px}.stepper button{width:44px;height:44px;border:0;background:none;color:var(--ink);font-size:22px;cursor:pointer}.stepper b{min-width:64px;text-align:center}
 .set input[type=time]{flex:none;min-height:44px;border:1px solid var(--line);border-radius:12px;background:none;color:var(--ink);font:600 15px inherit;font-family:inherit;padding:0 10px;color-scheme:light dark}
 :is(.switch,.stepper button,.set input):disabled{opacity:.4;cursor:default}
+h3{margin:16px 0 6px;font-size:15px;font-weight:600}
+.total{margin:8px 0 0}.total b{font-size:32px}.total span{color:var(--dim)}
+.device{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 0 4px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}div.device{cursor:default}
+.face{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;background:#8882}.who{flex:1;min-width:0}.who b,.sum b{display:block}.who small,.sum small{display:block;font-size:13px;color:var(--dim)}.sum{text-align:right;white-space:nowrap}.chev{flex:none;width:12px;color:var(--dim)}
+.opened{background:#8881;border-radius:12px;padding:4px 14px 12px;margin-bottom:10px}
+.advice{margin-top:12px;padding:10px 14px;border-radius:12px;background:#e0a10029}.advice.ok{background:#4cc87a24}.advice p{margin:2px 0 0;font-size:14px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}.row em{font-style:normal;color:var(--dim)}
+.field{display:flex;flex-direction:column;gap:4px;margin-top:10px;min-width:0}.field>span{font-size:13px;color:var(--dim)}.field :is(select,input){box-sizing:border-box;width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:500 15px inherit;font-family:inherit;padding:0 10px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @container (max-width:700px){.top{display:block}.pic{width:100%}.words{padding:18px 18px 0}.big{font-size:46px}.strip{padding:12px 18px}.grid{grid-template-columns:minmax(0,1fr)}section{padding:18px 16px}.ax{font-size:17px}.lb{font-size:19px}nav{gap:6px}nav button{font-size:12px;padding:0 2px}nav button.small{flex:1;min-width:0}.icon{width:28px;height:28px}table{font-size:13px}}
 @container (max-width:340px){nav{gap:4px}nav button{font-size:11px;padding:0}}
 `;
